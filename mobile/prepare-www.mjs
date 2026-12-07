@@ -34,11 +34,12 @@ const migFiles = fs
   .sort();
 fs.writeFileSync(path.join(www, "migrations-index.json"), JSON.stringify(migFiles));
 
-// Inject android-bridge.js before app.js and disable Service Worker inside the native APK.
+// Load android-bridge.js INSTEAD of app.js directly; android-bridge.js patches window.fetch
+// first and then dynamically imports /js/app.js so there is zero race condition.
 let html = fs.readFileSync(path.join(www, "index.html"), "utf8");
 html = html.replace(
   '<script type="module" src="/js/app.js"></script>',
-  '<script type="module" src="/android-bridge.js"></script>\n  <script type="module" src="/js/app.js"></script>'
+  '<script type="module" src="/android-bridge.js"></script>'
 );
 html = html.replace(/<script>\s*if \("serviceWorker"[\s\S]*?<\/script>/, "");
 fs.writeFileSync(path.join(www, "index.html"), html);

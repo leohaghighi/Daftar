@@ -1,6 +1,6 @@
 // mobile/android-bridge.js
-// Loaded before app.js in the Android APK: initializes local SQLite and routes
-// all /api/* fetch() calls directly to src/index.js inside the WebView.
+// Entry point inside the Android APK: patches window.fetch for /api/* FIRST,
+// then loads /js/app.js so app.js can never boot before the local bridge is ready.
 
 import { openAndroidDatabase } from "./d1-capacitor.js";
 import worker from "./src/index.js";
@@ -52,9 +52,16 @@ window.fetch = async (input, init = {}) => {
     return res;
   } catch (err) {
     console.error("Android local bridge error:", err);
+    const appEl = document.getElementById("app");
+    if (appEl) {
+      appEl.textContent = "خطای دیتابیس اندروید: " + (err && err.message ? err.message : String(err));
+    }
     return new Response(
-      JSON.stringify({ ok: false, error: "server_error", detail: String(err && err.message ? err.message : err) }),
+      JSON.stringify({ ok: false, error: "server_error" }),
       { status: 500, headers: { "content-type": "application/json" } }
     );
   }
 };
+
+// Now that window.fetch is patched, start the app.
+import("./js/app.js");
