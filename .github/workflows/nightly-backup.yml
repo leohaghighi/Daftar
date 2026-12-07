@@ -1,0 +1,74 @@
+# Nightly backup: downloads data from your deployed app and commits it to a PRIVATE backup repo.
+#
+# Required Repository Secrets (Settings > Secrets and variables > Actions > Secrets):
+#   BACKUP_TOKEN  - Same value as the BACKUP_TOKEN secret in Cloudflare (read-only access to /api/backup)
+#   BACKUPS_PAT   - Fine-grained GitHub token with "Contents: Read and write" on your backup repo ONLY
+#
+# Required Repository Variables (Settings > Secrets and variables > Actions > Variables):
+#   APP_URL       - Your deployed Worker URL, e.g. https://ledger.your-subdomain.workers.dev
+#   BACKUPS_REPO  - Your private backup repository, e.g. your-username/ledger-backups
+#
+# Never print backup data in the workflow log.
+name: Nightly backup
+
+on:
+  schedule:
+    - cron: "30 0 * * *" # 00:30 UTC = 04:00 in Tehran
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      APP_URL: ${{ vars.APP_URL }}
+      BACKUPS_REPO: ${{ vars.BACKUPS_REPO }}
+      BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+      BACKUPS_PAT: ${{ secrets.BACKUPS_PAT }}
+    steps:
+      - name: Check configuration
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$BACKUPS_REPO" ]; then
+            echo "APP_URL or BACKUPS_REPO variable is not set; skipping nightly backup."
+            exit 0
+          fi
+          if [ -z "$BACKUP_TOKEN" ] || [ -z "$BACKUPS_PAT" ]; then
+            echo "BACKUP_TOKEN or BACKUPS_PAT is missing in the repository secrets."
+            exit 1
+          fi
+
+      - name: Download backup from the app
+        run: |
+          set -euo pipefail
+          curl -sS -f --max-time 90 -H "Authorization: Bearer $BACKUP_TOKEN" "$APP_URL/api/backup" -o backup.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open("backup.json"))
+          assert d.get("format") == "ledger-backup" and d.get("version") == 1, "unexpected backup format"
+          tables = d["tables"]
+          assert isinstance(tables, dict) and "invoices" in tables and "products" in tables, "tables missing"
+          # Only counts are printed (no sensitive data) to keep logs clean.
+          print({name: len(rows) for name, rows in tables.items()})
+          PY
+
+      - name: Commit to private backup repository
+        run: |
+          set -euo pipefail
+          git clone --depth 1 "https://x-access-token:${BACKUPS_PAT}@github.com/${BACKUPS_REPO}.git" repo
+          mkdir -p repo/daily
+          day=$(date -u +%Y-%m-%d)
+          cp backup.json "repo/daily/ledger-backup-${day}.json"
+          cp backup.json repo/latest.json
+          # Keep the 90 newest daily files (older ones stay available in git history).
+          ls -1 repo/daily | sort | head -n -90 | while read f; do git -C repo rm -q "daily/$f"; done
+          cd repo
+          git config user.name "ledger-backup-bot"
+          git config user.email "ledger-backup-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing to commit."; exit 0; fi
+          git commit -q -m "Backup ${day}"
+          git push -q origin HEAD
+          echo "Backup ${day} pushed."

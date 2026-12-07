@@ -1,0 +1,32 @@
+{
+  // Worker name. Can be overridden per branch/environment in .github/workflows/deploy.yml.
+  "name": "ledger",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+
+  // Static files (HTML/CSS/JS/fonts/icons) live in ./public.
+  // Only /api/* requests run the Worker code; everything else is served as a static file.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // D1 (SQLite) database. Do NOT hardcode your real database_id here if this repo is public
+  // or uses separate main/dev branches; .github/workflows/deploy.yml fills this in at deploy time.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ledger-db",
+      "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Scheduled backup trigger: runs at 00:00 and 12:00 UTC (03:30 and 15:30 Tehran time).
+  "triggers": {
+    "crons": ["0 0,12 * * *"]
+  },
+
+  "observability": { "enabled": true }
+}

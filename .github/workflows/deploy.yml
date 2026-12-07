@@ -1,0 +1,131 @@
+# Automatic Cloudflare Workers + D1 deployment.
+# - Pushing to "main" deploys to the "production" GitHub Environment (Worker: ledger, DB: ledger-db).
+# - Pushing to "dev" deploys to the "development" GitHub Environment (Worker: ledger-dev, DB: ledger-db-dev).
+# - Nothing is hardcoded in the repo, so merging dev -> main never causes conflicts.
+#
+# Required GitHub Secrets (in each Environment or Repository Settings):
+#   CLOUDFLARE_API_TOKEN   - Cloudflare API token with Workers Scripts:Edit + D1:Edit permissions
+#   CLOUDFLARE_ACCOUNT_ID  - Your Cloudflare Account ID
+#
+# Optional GitHub Secrets (synced automatically if provided):
+#   SETUP_CODE             - One-time code for /api/setup on a fresh database
+#   BACKUP_TOKEN           - Bearer token used by nightly-backup.yml to read /api/backup
+#
+# Optional GitHub Variables (per Environment):
+#   WORKER_NAME            - Defaults to "ledger" (main) or "ledger-dev" (dev)
+#   D1_DATABASE_NAME       - Defaults to "ledger-db" (main) or "ledger-db-dev" (dev)
+#   D1_DATABASE_ID         - Existing D1 database UUID. If omitted, the workflow finds or creates D1_DATABASE_NAME automatically.
+
+name: Deploy to Cloudflare
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  workflow_dispatch: {}
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'production' || 'development' }}
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Cloudflare credentials
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID in GitHub Secrets."
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Resolve target Worker and D1 database
+        id: target
+        env:
+          VAR_WORKER_NAME: ${{ vars.WORKER_NAME }}
+          VAR_DB_NAME: ${{ vars.D1_DATABASE_NAME }}
+          VAR_DB_ID: ${{ vars.D1_DATABASE_ID }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.ref_name }}" = "main" ]; then
+            DEFAULT_WORKER="ledger"
+            DEFAULT_DB="ledger-db"
+          else
+            DEFAULT_WORKER="ledger-dev"
+            DEFAULT_DB="ledger-db-dev"
+          fi
+
+          WORKER_NAME="${VAR_WORKER_NAME:-$DEFAULT_WORKER}"
+          DB_NAME="${VAR_DB_NAME:-$DEFAULT_DB}"
+          DB_ID="${VAR_DB_ID:-}"
+
+          if [ -z "$DB_ID" ]; then
+            echo "D1_DATABASE_ID not set; looking up '$DB_NAME'..."
+            npx --yes wrangler d1 list --json > d1_list.json
+            DB_ID=$(node -e '
+              const list = JSON.parse(require("fs").readFileSync("d1_list.json", "utf8"));
+              const hit = list.find(d => d.name === process.argv[1]);
+              if (hit) process.stdout.write(hit.uuid);
+            ' "$DB_NAME")
+
+            if [ -z "$DB_ID" ]; then
+              echo "Creating D1 database '$DB_NAME'..."
+              npx --yes wrangler d1 create "$DB_NAME"
+              npx --yes wrangler d1 list --json > d1_list.json
+              DB_ID=$(node -e '
+                const list = JSON.parse(require("fs").readFileSync("d1_list.json", "utf8"));
+                const hit = list.find(d => d.name === process.argv[1]);
+                if (!hit) process.exit(1);
+                process.stdout.write(hit.uuid);
+              ' "$DB_NAME")
+            fi
+          fi
+
+          echo "worker_name=$WORKER_NAME" >> "$GITHUB_OUTPUT"
+          echo "db_name=$DB_NAME" >> "$GITHUB_OUTPUT"
+          echo "db_id=$DB_ID" >> "$GITHUB_OUTPUT"
+          echo "Target Worker: $WORKER_NAME | D1: $DB_NAME"
+
+      - name: Configure wrangler.jsonc for this environment
+        run: |
+          node -e '
+            const fs = require("fs");
+            let text = fs.readFileSync("wrangler.jsonc", "utf8");
+            text = text.replace(/"name"\s*:\s*"[^"]+"/, `"name": "${{ steps.target.outputs.worker_name }}"`);
+            text = text.replace(/"database_name"\s*:\s*"[^"]+"/, `"database_name": "${{ steps.target.outputs.db_name }}"`);
+            text = text.replace("REPLACE_WITH_YOUR_D1_DATABASE_ID", "${{ steps.target.outputs.db_id }}");
+            fs.writeFileSync("wrangler.jsonc", text);
+          '
+
+      - name: Apply D1 database migrations
+        run: npx --yes wrangler d1 migrations apply "${{ steps.target.outputs.db_name }}" --remote
+
+      - name: Deploy Worker
+        run: npx --yes wrangler deploy
+
+      - name: Sync optional Worker secrets
+        env:
+          SETUP_CODE: ${{ secrets.SETUP_CODE }}
+          BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -n "${SETUP_CODE:-}" ]; then
+            printf "%s" "$SETUP_CODE" | npx --yes wrangler secret put SETUP_CODE
+          fi
+          if [ -n "${BACKUP_TOKEN:-}" ]; then
+            printf "%s" "$BACKUP_TOKEN" | npx --yes wrangler secret put BACKUP_TOKEN
+          fi
