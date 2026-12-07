@@ -1,7 +1,6 @@
 // mobile/android-bridge.js
-// Entry point inside the Android APK: uses dynamic imports inside try/catch so
-// any startup error is shown clearly instead of a blank screen, patches window.fetch
-// for /api/* and enforces the offline kill switch before loading /js/app.js.
+// Entry point inside the Android APK: loads the bundled local-backend.js inside try/catch,
+// patches window.fetch for /api/* and enforces the offline kill switch before loading /js/app.js.
 
 const nativeFetch = window.fetch.bind(window);
 let readyPromise = null;
@@ -20,16 +19,15 @@ function showFatalError(err) {
 }
 
 async function initBackend() {
-  const [{ openAndroidDatabase }, workerMod, migRes] = await Promise.all([
-    import("./d1-capacitor.js"),
-    import("./src/index.js"),
+  const [{ openAndroidDatabase, worker }, migRes] = await Promise.all([
+    import("./local-backend.js"),
     nativeFetch("/migrations-index.json"),
   ]);
   const migrationFiles = await migRes.json();
   const DB = await openAndroidDatabase(migrationFiles);
   const row = await DB.prepare("SELECT value FROM settings WHERE key = 'offline_kill_switch'").first();
   killSwitchOn = !!(row && row.value === "1");
-  return { worker: workerMod.default, env: { DB, LOCAL_MODE: "1" } };
+  return { worker, env: { DB, LOCAL_MODE: "1" } };
 }
 
 function getBackend() {

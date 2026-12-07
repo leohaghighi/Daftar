@@ -641,6 +641,8 @@ function formatLastBackupShort() {
   return jalaliText(iso) + " — " + toFaDigits(hm);
 }
 
+window.addEventListener("daftar:local-pill-update", () => updateHeaderBackupPill(location.hash === "" || location.hash === "#" || location.hash === "#/"));
+
 function updateHeaderBackupPill(isHome) {
   if (!headerBackupPill) return;
   const defs = getAppDefaults();
@@ -650,7 +652,7 @@ function updateHeaderBackupPill(isHome) {
     if (show) {
       const killOn = defs.offline_kill_switch === "1";
       headerBackupPill.href = "#/settings";
-      headerBackupPill.textContent = killOn ? "🔌 آفلاین (بدون اینترنت)" : "💻 نسخه محلی (آفلاین)";
+      headerBackupPill.textContent = killOn ? "🔌 آفلاین (قطع اینترنت)" : "💻 نسخه محلی";
     }
     return;
   }

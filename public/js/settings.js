@@ -399,6 +399,7 @@ function offlineKillSwitchCard(s) {
         killOn = !!r.enabled;
         s.offline_kill_switch = killOn ? "1" : "0";
         setAppDefaults({ ...getAppDefaults(), offline_kill_switch: s.offline_kill_switch });
+        window.dispatchEvent(new CustomEvent("daftar:local-pill-update"));
         renderBody();
         toast(killOn ? "دسترسی اینترنت برنامه کاملاً قطع شد" : "حالت قطع اینترنت خاموش شد");
       },

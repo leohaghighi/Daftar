@@ -182,6 +182,7 @@ const appDefaults = {
 export function setAppDefaults(s) {
   if (!s || typeof s !== "object") return;
   if (s.currency) setCurrency(s.currency);
+  if (s.offline_kill_switch !== undefined) appDefaults.offline_kill_switch = s.offline_kill_switch === "1" ? "1" : "0";
   if (s.default_show_balance !== undefined) appDefaults.default_show_balance = s.default_show_balance !== "0";
   if (s.default_return_credit_damaged !== undefined) appDefaults.default_return_credit_damaged = s.default_return_credit_damaged !== "0";
   if (["cash", "card", "other"].includes(s.default_payment_method)) appDefaults.default_payment_method = s.default_payment_method;

@@ -3,7 +3,7 @@
 // app opens instantly. NEVER caches /api/* requests: accounting data always comes live
 // from the server (zero sync risk). Bump CACHE_VERSION on every deploy that changes assets.
 
-const CACHE_VERSION = "v44";
+const CACHE_VERSION = "v45";
 const CACHE = "ledger-shell-" + CACHE_VERSION;
 
 const SHELL = [

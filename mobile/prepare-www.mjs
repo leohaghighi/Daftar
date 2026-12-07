@@ -1,5 +1,6 @@
 // mobile/prepare-www.mjs
-// Builds mobile/www/ from ../public, ../src, and ../migrations with zero code duplication.
+// Builds mobile/www/ from ../public and ../migrations, and bundles ../src + SQLite
+// into a single local-backend.js file so Android WebView loads it with zero module errors.
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -12,18 +13,17 @@ const www = path.join(here, "www");
 
 fs.rmSync(www, { recursive: true, force: true });
 fs.cpSync(path.join(root, "public"), www, { recursive: true });
-fs.cpSync(path.join(root, "src"), path.join(www, "src"), { recursive: true });
 fs.cpSync(path.join(root, "migrations"), path.join(www, "migrations"), { recursive: true });
 fs.cpSync(path.join(here, "android-bridge.js"), path.join(www, "android-bridge.js"));
 
-// Bundle d1-capacitor.js so @capacitor-community/sqlite resolves cleanly in the WebView.
+// Bundle d1-capacitor.js + ../src/index.js into a single ESM file for Android WebView.
 execFileSync(
   path.join(here, "node_modules", ".bin", "esbuild"),
   [
-    path.join(here, "d1-capacitor.js"),
+    path.join(here, "local-backend-entry.js"),
     "--bundle",
     "--format=esm",
-    `--outfile=${path.join(www, "d1-capacitor.js")}`,
+    `--outfile=${path.join(www, "local-backend.js")}`,
   ],
   { stdio: "inherit" }
 );
@@ -34,8 +34,8 @@ const migFiles = fs
   .sort();
 fs.writeFileSync(path.join(www, "migrations-index.json"), JSON.stringify(migFiles));
 
-// Load android-bridge.js INSTEAD of app.js directly; android-bridge.js patches window.fetch
-// first and then dynamically imports /js/app.js so there is zero race condition.
+// Load android-bridge.js instead of app.js directly; android-bridge.js patches window.fetch
+// first and then dynamically imports /js/app.js.
 let html = fs.readFileSync(path.join(www, "index.html"), "utf8");
 html = html.replace(
   '<script type="module" src="/js/app.js"></script>',
