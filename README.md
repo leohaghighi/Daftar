@@ -1,8 +1,8 @@
-# Ledger
+# Daftar (Ledger)
 
-A single-user Persian (RTL) accounting, inventory, and workshop management Progressive Web App (PWA) built for a handicraft workshop.
+A single-user Persian (RTL) accounting, inventory, and workshop management app—available as an **online Progressive Web App (PWA)** on Cloudflare Workers + D1 and as a **standalone offline Windows desktop app** (`.exe`), with compatible backups across all versions.
 
-Designed to run on **Cloudflare Workers + D1** (free tier) with zero external CDNs, zero build steps, and full Jalali calendar support.
+Designed with zero external CDNs, minimal dependencies, and full Jalali calendar support.
 
 ---
 
@@ -24,14 +24,14 @@ Designed to run on **Cloudflare Workers + D1** (free tier) with zero external CD
 * **Expenses & Reports (`#/expenses`, `#/reports`):**
   * General workshop expenses and SQL-aggregated monthly/annual financial & production reports.
 * **Backups & Data Management (`#/backup`, `#/data-manage`):**
-  * Full JSON export & restore, automated Telegram backup scheduling, and optional nightly GitHub Actions backup to a private repository.
+  * Full JSON export & restore (100% compatible between the online PWA and offline desktop app), automated Telegram backup scheduling, and optional nightly GitHub Actions backup to a private repository.
 
 ---
 
 ## Architecture & Key Rules
 
 * **No Build Step & Zero External CDNs:** Plain ES modules on both backend (`src/`) and frontend (`public/`). Fonts (`Vazirmatn`) and icons are bundled locally.
-* **Isolated Database Layer (`src/db.js`):** Every SQL query lives in `src/db.js` using standard SQLite syntax, making it straightforward to migrate off Cloudflare D1 or wrap into a local desktop/mobile SQLite app.
+* **Isolated Database Layer (`src/db.js`):** Every SQL query lives in `src/db.js` using standard SQLite syntax, so the exact same backend runs on Cloudflare D1 and local SQLite (Windows desktop).
 * **Dates & Numbers:**
   * UI uses **Jalali dates** (`public/js/jalali.js`) and Persian digits; database stores **Gregorian ISO dates** (`YYYY-MM-DD`) and Unix epoch milliseconds.
   * Money is stored as **integer Toman** (Rial display/input = ×10). Quantities are stored as **integer milli-units** (e.g., `2.5` = `2500`).
@@ -45,72 +45,65 @@ Designed to run on **Cloudflare Workers + D1** (free tier) with zero external CD
 ```text
 ├── migrations/              # Numbered SQLite/D1 migrations (0001_schema.sql ...)
 ├── public/                  # Static PWA frontend (served by Cloudflare Assets)
-│   ├── css/app.css
-│   ├── fonts/               # Local Vazirmatn woff2 fonts
-│   ├── icons/               # PWA & iOS home-screen icons
-│   ├── js/                  # Modular frontend views & helpers
-│   ├── index.html
-│   ├── manifest.webmanifest
-│   └── sw.js                # App-shell Service Worker
-├── src/                     # Cloudflare Worker backend (/api/*)
-│   ├── index.js             # Router, auth endpoints, cron trigger
-│   ├── db.js                # Isolated SQL layer (all D1 queries)
-│   └── ...                  # Feature handlers (invoices, stock, payroll, etc.)
+├── src/                     # Shared backend (/api/*) for Cloudflare Worker & Desktop
+├── desktop/                 # Offline Windows Electron wrapper (single portable .exe)
 ├── tests/                   # Node.js test suite using an in-memory SQLite D1 shim
-├── .github/workflows/       # Automatic deploy & optional nightly backup workflows
+├── .github/workflows/       # Auto-deploy (Cloudflare), Windows .exe build, nightly backup
 └── wrangler.jsonc           # Generic Cloudflare Workers & D1 configuration
 ```
 
 ---
 
-## Automatic Deployment on Cloudflare (Recommended)
+## Automatic Deployment on Cloudflare
 
-This repository includes `.github/workflows/deploy.yml`, which automatically creates/updates your D1 database, runs all SQL migrations, and deploys the Worker—with **no personal IDs hardcoded in Git**.
+This repository includes `.github/workflows/deploy.yml`, which automatically creates/updates your D1 database, runs SQL migrations, and deploys the Worker—with **no personal IDs hardcoded in Git**.
 
 ### 1. Fork or Create Your Repository
 Push this repository to your own GitHub account (public or private).
 
 ### 2. Get Your Cloudflare Credentials
-1. Log in to the **Cloudflare Dashboard** and copy your **Account ID** (from the right sidebar of Workers & Pages, or the URL).
+1. Log in to the **Cloudflare Dashboard** → **Workers & Pages** and copy your **Account ID** from the right-hand sidebar.
 2. Go to **My Profile** → **API Tokens** → **Create Token**.
-3. Use the **Edit Cloudflare Workers** template (and make sure **D1: Edit** is included under Account Permissions). Copy the token.
+3. Use the **Edit Cloudflare Workers** template, and under **Account Permissions**, add **D1 → Edit**. Create and copy the token.
 
 ### 3. Configure GitHub Environments (`production` and optional `development`)
 In your GitHub repository, go to **Settings** → **Environments** → **New environment**:
 
 1. Create an environment named **`production`** (used by the `main` branch):
-   * Add **Environment secrets**:
+   * **Environment secrets:**
      * `CLOUDFLARE_API_TOKEN`: your Cloudflare API token.
      * `CLOUDFLARE_ACCOUNT_ID`: your Cloudflare Account ID.
      * `SETUP_CODE`: a secret code you choose for the first-time `/api/setup` screen.
      * `BACKUP_TOKEN`: a long random string (20+ chars) for `/api/backup`.
-   * *(Optional)* Add **Environment variables** if you already have an existing D1 database:
-     * `D1_DATABASE_ID`: your existing D1 database UUID (leave empty on a fresh install—the workflow will create `ledger-db` automatically).
+   * **Environment variables:**
+     * `WORKER_NAME`: your Worker name (e.g. `daftar`). Defaults to `ledger` if omitted.
+     * `D1_DATABASE_NAME`: your D1 database name (e.g. `daftar-db`). Defaults to `ledger-db` if omitted.
+     * `D1_DATABASE_ID` *(optional)*: leave empty on a fresh install—the workflow creates `D1_DATABASE_NAME` automatically.
 2. *(Optional, for a separate dev database)* Create a second environment named **`development`** (used by the `dev` branch):
-   * Add the same secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `SETUP_CODE`, `BACKUP_TOKEN`).
-   * The workflow will automatically deploy to a separate `ledger-dev` Worker and a separate `ledger-db-dev` database so your live data is never touched.
+   * Add the same 4 secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `SETUP_CODE`, `BACKUP_TOKEN`).
+   * Add the 2 variables (`WORKER_NAME`, e.g. `daftar-dev`, and `D1_DATABASE_NAME`, e.g. `daftar-db-dev`).
+   * Pushing to `dev` deploys to a completely separate Worker and database so live data is never touched, and merging `dev` → `main` causes zero conflicts.
 
 ### 4. Deploy & First-Time Setup
-1. Run the **Deploy to Cloudflare** workflow from the **Actions** tab (or push a commit to `main`).
-2. Open your Worker URL (`https://ledger.<your-subdomain>.workers.dev/`).
+1. Open the **Actions** tab → **Deploy to Cloudflare** → **Run workflow** (or push to `main`).
+2. Open your Worker URL (`https://<WORKER_NAME>.<your-subdomain>.workers.dev/`).
 3. Enter your `SETUP_CODE`, choose a username, and set a strong password (at least 8 characters).
-4. *(Optional)* Inside the app under **Settings**, configure your workshop name, logo/signature, and Telegram bot token/chat ID for scheduled Telegram backups.
 
 ### 5. Optional Nightly GitHub Backup (`.github/workflows/nightly-backup.yml`)
-1. Create a **private** GitHub repository (e.g., `ledger-backups`).
-2. In your `ledger` GitHub repo under **Settings** → **Secrets and variables** → **Actions**:
-   * **Secrets:**
-     * `BACKUP_TOKEN`: exact same value as `BACKUP_TOKEN` in Cloudflare.
-     * `BACKUPS_PAT`: Fine-Grained Personal Access Token with **Contents: Read and write** on your private backup repo only.
-   * **Variables:**
-     * `APP_URL`: your live Worker URL (e.g., `https://ledger.<your-subdomain>.workers.dev`).
-     * `BACKUPS_REPO`: `your-username/ledger-backups`.
+1. Create a **private** GitHub repository (e.g., `daftar-backups`).
+2. In your app repository under **Settings** → **Secrets and variables** → **Actions**:
+   * **Secrets:** `BACKUP_TOKEN` (same as Cloudflare) and `BACKUPS_PAT` (Fine-Grained PAT with **Contents: Read and write** on your backup repo only).
+   * **Variables:** `APP_URL` (your live Worker URL) and `BACKUPS_REPO` (`your-username/daftar-backups`).
 
 ---
 
-## Migrating to ArvanCloud or Node.js (Clues & What to Look For)
+## Offline Windows App (Single Portable `.exe`)
 
-Because this app has **zero build steps** and **all SQL is isolated in `src/db.js`**, moving it to a Node.js server (VPS, Docker, or ArvanCloud) is straightforward:
+The `desktop/` folder wraps the exact same `public/` UI, `src/` backend, and `migrations/` into a 100% offline Windows app powered by local SQLite.
 
-1. **Replace Cloudflare Worker entry (`src/index.js`):** Wrap `fetch(request, env)` with a lightweight Node HTTP adapter serving `public/` and forwarding `/api/*`, and read `SETUP_CODE` / `BACKUP_TOKEN` from `process.env`.
-2. **Replace D1 binding (`env.DB`) with a SQLite Shim:** Use `tests/d1-shim.mjs` as a blueprint (`prepare`, `bind`, `run`, `all`, `first`, `batch`) backed by a local `.db` file and apply `migrations/*.sql` once.
+* **Building via GitHub (no coding tools needed):**
+  1. In GitHub, go to **Actions** → **Build Windows App** → **Run workflow** (select the branch you want to build).
+  2. Once finished, download **`Daftar-Windows-Portable`** from the workflow run's **Artifacts** (or from **Releases** when pushing a `v*` tag).
+* **First-time local setup:** Double-click `Daftar-Windows-Portable.exe`. On the initial setup screen, enter the local setup code **`daftar`**, then choose your username and password.
+* **Where your data lives:** Your local database is saved in `%APPDATA%\Daftar\daftar.db` (outside the `.exe`), so replacing the `.exe` with a newer version never overwrites your accounting data.
+* **Moving data between PWA and Windows:** Use **Backup → Export JSON** and **Restore JSON** inside the app.
