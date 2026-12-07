@@ -290,6 +290,7 @@ export async function renderSettings(view) {
     h("h1", { class: "page-title" }, "تنظیمات"),
     form,
     telegramCard(s),
+    window.__daftarLocalMode ? offlineKillSwitchCard(s) : null,
     window.__daftarLocalMode ? localLockCard(s) : passwordCard(),
     backupAccountSec,
     resetCard(),
@@ -379,6 +380,42 @@ function resetCard() {
       h("label", { class: "check-row" }, sure, " مطمئنم و می‌دانم این کار قابل برگشت نیست"),
       msg
     )
+  );
+}
+
+function offlineKillSwitchCard(s) {
+  let killOn = s.offline_kill_switch === "1";
+  const body = h("div", { class: "settings-sec-body" });
+
+  function renderBody() {
+    const btn = h("button", {
+      type: "button",
+      class: killOn ? "btn btn-danger btn-block" : "btn btn-primary btn-block",
+      onclick: async () => {
+        btn.disabled = true;
+        const r = await api("/api/offline-kill-switch", "POST", { enabled: !killOn });
+        btn.disabled = false;
+        if (!r.ok) { toast(errorText(r.error)); return; }
+        killOn = !!r.enabled;
+        s.offline_kill_switch = killOn ? "1" : "0";
+        setAppDefaults({ ...getAppDefaults(), offline_kill_switch: s.offline_kill_switch });
+        renderBody();
+        toast(killOn ? "دسترسی اینترنت برنامه کاملاً قطع شد" : "حالت قطع اینترنت خاموش شد");
+      },
+    }, killOn ? "خاموش کردن قطع اینترنت" : "روشن کردن قطع کامل اینترنت");
+
+    body.replaceChildren(
+      h("p", { class: "hint" }, killOn
+        ? "برنامه در حالت کاملاً آفلاین است: هیچ ارتباطی با اینترنت (حتی تلگرام) برقرار نمی‌شود."
+        : "با روشن کردن این گزینه، برنامه به هیچ وجه (حتی برای تلگرام) به اینترنت وصل نمی‌شود."),
+      btn
+    );
+  }
+
+  renderBody();
+  return h("details", { class: "card settings-sec" },
+    h("summary", null, "🔌 حالت کاملاً آفلاین (قطع اینترنت)"),
+    body
   );
 }
 

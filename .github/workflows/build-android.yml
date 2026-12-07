@@ -45,10 +45,31 @@ jobs:
         working-directory: mobile
         run: |
           npx cap add android
-          mkdir -p assets
-          cp ../public/icons/icon-512.png assets/icon.png
-          cp ../public/icons/icon-maskable-512.png assets/icon-foreground.png
-          npx --yes @capacitor/assets generate --android --iconBackgroundColor '#1b6ca8'
+          python3 -m pip install --quiet pillow
+          python3 - << 'PY'
+          import os, shutil
+          from PIL import Image
+
+          res_dir = "android/app/src/main/res"
+          anydpi = os.path.join(res_dir, "mipmap-anydpi-v26")
+          if os.path.exists(anydpi):
+              shutil.rmtree(anydpi)
+
+          src = Image.open("../public/icons/icon-512.png").convert("RGBA")
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          for folder, px in sizes.items():
+              out_dir = os.path.join(res_dir, folder)
+              os.makedirs(out_dir, exist_ok=True)
+              resized = src.resize((px, px), Image.LANCZOS)
+              resized.save(os.path.join(out_dir, "ic_launcher.png"))
+              resized.save(os.path.join(out_dir, "ic_launcher_round.png"))
+          PY
           npx cap sync android
 
       - name: Build Android APK

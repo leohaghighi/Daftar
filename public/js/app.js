@@ -644,9 +644,20 @@ function formatLastBackupShort() {
 function updateHeaderBackupPill(isHome) {
   if (!headerBackupPill) return;
   const defs = getAppDefaults();
+  if (window.__daftarLocalMode) {
+    const show = Boolean(isHome);
+    headerBackupPill.hidden = !show;
+    if (show) {
+      const killOn = defs.offline_kill_switch === "1";
+      headerBackupPill.href = "#/settings";
+      headerBackupPill.textContent = killOn ? "🔌 آفلاین (بدون اینترنت)" : "💻 نسخه محلی (آفلاین)";
+    }
+    return;
+  }
   const show = Boolean(isHome) && defs.show_header_backup !== false;
   headerBackupPill.hidden = !show;
   if (show) {
+    headerBackupPill.href = "#/backup";
     headerBackupPill.textContent = "💾 " + formatLastBackupShort();
   }
 }
