@@ -274,14 +274,14 @@ export async function renderSettings(view) {
       h("p", { class: "hint" }, "پشتیبان‌گیری دستی، بازیابی فایل و اتصال به ربات تلگرام در صفحهٔ پشتیبان‌گیری انجام می‌شود."),
       h("div", { class: "btn-row" },
         h("a", { class: "btn", href: "#/backup" }, "💾 پشتیبان‌گیری"),
-        h("button", {
+        (!window.__daftarLocalMode || s.local_lock_enabled === "1") ? h("button", {
           type: "button",
           class: "btn",
           onclick: async () => {
             await api("/api/logout", "POST", {});
             location.reload();
           },
-        }, "خروج از حساب")
+        }, window.__daftarLocalMode ? "قفل برنامه" : "خروج از حساب") : null
       )
     )
   );
@@ -290,7 +290,7 @@ export async function renderSettings(view) {
     h("h1", { class: "page-title" }, "تنظیمات"),
     form,
     telegramCard(s),
-    passwordCard(),
+    window.__daftarLocalMode ? localLockCard(s) : passwordCard(),
     backupAccountSec,
     resetCard(),
     h("div", { style: "margin:14px 0" }, saveButton, msg),
@@ -379,6 +379,80 @@ function resetCard() {
       h("label", { class: "check-row" }, sure, " مطمئنم و می‌دانم این کار قابل برگشت نیست"),
       msg
     )
+  );
+}
+
+function localLockCard(s) {
+  let lockOn = s.local_lock_enabled === "1";
+  const body = h("div", { class: "settings-sec-body" });
+
+  function renderBody() {
+    const msg = h("div", { class: "msg bad" });
+    const curInput = h("input", { type: "password", autocomplete: "off" });
+    const newInput = h("input", { type: "password", autocomplete: "new-password" });
+    const repInput = h("input", { type: "password", autocomplete: "new-password" });
+
+    const saveBtn = h("button", { type: "submit", class: "btn btn-primary btn-block" },
+      lockOn ? "تغییر رمز قفل" : "فعال‌سازی رمز عبور");
+
+    const form = h("form", { autocomplete: "off" },
+      h("p", { class: "hint" }, lockOn
+        ? "قفل برنامه روشن است. هنگام باز شدن برنامه رمز عبور پرسیده می‌شود."
+        : "قفل برنامه خاموش است و برنامه مستقیم باز می‌شود."),
+      lockOn ? [h("label", null, "رمز عبور فعلی"), curInput] : null,
+      h("label", null, lockOn ? "رمز عبور جدید (حداقل ۴ حرف)" : "رمز عبور (حداقل ۴ حرف)"), newInput,
+      h("label", null, "تکرار رمز عبور"), repInput,
+      saveBtn,
+      msg
+    );
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      msg.className = "msg bad";
+      msg.textContent = "";
+      if (lockOn && !curInput.value) { msg.textContent = "رمز عبور فعلی را وارد کنید."; return; }
+      if (newInput.value.length < 4) { msg.textContent = "رمز عبور باید حداقل ۴ حرف باشد."; return; }
+      if (newInput.value !== repInput.value) { msg.textContent = "تکرار رمز عبور مطابقت ندارد."; return; }
+      saveBtn.disabled = true;
+      const r = await api("/api/local-lock", "POST", {
+        enabled: true,
+        currentPassword: curInput.value,
+        newPassword: newInput.value,
+      });
+      saveBtn.disabled = false;
+      if (!r.ok) { msg.textContent = errorText(r.error); return; }
+      lockOn = true;
+      s.local_lock_enabled = "1";
+      renderBody();
+      toast("رمز عبور فعال شد");
+    });
+
+    const disableBtn = lockOn ? h("button", {
+      type: "button",
+      class: "btn btn-danger btn-block",
+      style: "margin-top:8px",
+      onclick: async () => {
+        msg.className = "msg bad";
+        msg.textContent = "";
+        if (!curInput.value) { msg.textContent = "برای حذف قفل، رمز عبور فعلی را وارد کنید."; return; }
+        disableBtn.disabled = true;
+        const r = await api("/api/local-lock", "POST", { enabled: false, currentPassword: curInput.value });
+        disableBtn.disabled = false;
+        if (!r.ok) { msg.textContent = errorText(r.error); return; }
+        lockOn = false;
+        s.local_lock_enabled = "0";
+        renderBody();
+        toast("قفل برنامه برداشته شد");
+      },
+    }, "حذف رمز عبور (باز شدن بدون رمز)") : null;
+
+    body.replaceChildren(form, disableBtn);
+  }
+
+  renderBody();
+  return h("details", { class: "card settings-sec" },
+    h("summary", null, "🔒 قفل برنامه با رمز عبور"),
+    body
   );
 }
 

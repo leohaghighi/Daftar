@@ -1,0 +1,8 @@
+{
+  "appId": "com.daftar.app",
+  "appName": "Daftar",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

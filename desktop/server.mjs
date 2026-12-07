@@ -57,8 +57,8 @@ export async function startLocalServer({ rootDir, DB }) {
 
   const env = {
     DB,
-    // Default setup code for first-time local setup on this PC (safe: bound to 127.0.0.1 only).
-    SETUP_CODE: "daftar",
+    // Local offline mode: skips setup code and only asks for password if enabled in Settings.
+    LOCAL_MODE: "1",
   };
 
   const server = http.createServer(async (req, res) => {

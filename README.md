@@ -104,6 +104,6 @@ The `desktop/` folder wraps the exact same `public/` UI, `src/` backend, and `mi
 * **Building via GitHub (no coding tools needed):**
   1. In GitHub, go to **Actions** → **Build Windows App** → **Run workflow** (select the branch you want to build).
   2. Once finished, download **`Daftar-Windows-Portable`** from the workflow run's **Artifacts** (or from **Releases** when pushing a `v*` tag).
-* **First-time local setup:** Double-click `Daftar-Windows-Portable.exe`. On the initial setup screen, enter the local setup code **`daftar`**, then choose your username and password.
+* **First-time local launch:** Double-click `Daftar-Windows-Portable.exe`—it opens straight into the app with no setup code or login required. You can optionally enable a password lock anytime under **Settings**.
 * **Where your data lives:** Your local database is saved in `%APPDATA%\Daftar\daftar.db` (outside the `.exe`), so replacing the `.exe` with a newer version never overwrites your accounting data.
 * **Moving data between PWA and Windows:** Use **Backup → Export JSON** and **Restore JSON** inside the app.
