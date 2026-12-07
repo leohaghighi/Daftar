@@ -1,14 +1,17 @@
 // public/js/auth-view.js
-// First-time setup screen and login screen.
+// First-time setup screen, online login screen, and optional local-app lock screen.
 
 import { api } from "./api.js";
 import { h, errorText } from "./util.js";
 
-// mode: "setup" or "login". onDone() is called after success.
-export function renderAuth(root, mode, onDone, firstMessage) {
+// mode: "setup" or "login". opts: { localMode?: boolean }. onDone() is called after success.
+export function renderAuth(root, mode, onDone, firstMessage, opts = {}) {
   const msg = h("div", { class: "msg bad" }, firstMessage || "");
+  const isLocal = !!opts.localMode;
+  const isSetup = mode === "setup" && !isLocal;
+
   const button = h("button", { type: "submit", class: "btn btn-primary btn-block" },
-    mode === "setup" ? "ساخت حساب" : "ورود");
+    isSetup ? "ساخت حساب" : "ورود");
 
   function field(id, label, type, autocomplete) {
     return [
@@ -17,14 +20,15 @@ export function renderAuth(root, mode, onDone, firstMessage) {
     ];
   }
 
-  const isSetup = mode === "setup";
-  const form = h("form", { autocomplete: "on" },
+  const form = h("form", { autocomplete: isLocal ? "off" : "on" },
     h("p", { class: "sub" },
-      isSetup
-        ? "راه‌اندازی اولیه: نام کاربری و رمز عبور خود را بسازید"
-        : "برای ورود، مشخصات خود را وارد کنید"),
+      isLocal
+        ? "برنامه قفل است. رمز عبور را وارد کنید"
+        : isSetup
+          ? "راه‌اندازی اولیه: نام کاربری و رمز عبور خود را بسازید"
+          : "برای ورود، مشخصات خود را وارد کنید"),
     isSetup ? field("setup-code", "کد راه‌اندازی (همان که در Cloudflare گذاشتید)", "password", "off") : null,
-    field("username", "نام کاربری", "text", "username"),
+    !isLocal ? field("username", "نام کاربری", "text", "username") : null,
     field("password", isSetup ? "رمز عبور (حداقل ۸ حرف)" : "رمز عبور", "password",
       isSetup ? "new-password" : "current-password"),
     isSetup ? field("password2", "تکرار رمز عبور", "password", "new-password") : null,
@@ -46,9 +50,11 @@ export function renderAuth(root, mode, onDone, firstMessage) {
     button.disabled = true;
     msg.className = "msg ok";
     msg.textContent = "لطفاً صبر کنید…";
-    const body = isSetup
-      ? { setupCode: val("setup-code"), username: val("username"), password: val("password") }
-      : { username: val("username"), password: val("password") };
+    const body = isLocal
+      ? { password: val("password") }
+      : isSetup
+        ? { setupCode: val("setup-code"), username: val("username"), password: val("password") }
+        : { username: val("username"), password: val("password") };
     const res = await api(isSetup ? "/api/setup" : "/api/login", "POST", body);
     button.disabled = false;
     if (res.ok) return onDone();

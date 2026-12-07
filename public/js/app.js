@@ -40,6 +40,7 @@ async function boot() {
   const me = await api("/api/me");
   if (me.ok) {
     username = me.user.username;
+    window.__daftarLocalMode = !!me.localMode;
     if (me.settings) {
       setAppDefaults(me.settings);
     } else {
@@ -61,7 +62,7 @@ async function boot() {
     api("/api/setup-status"),
     import("./auth-view.js"),
   ]);
-  renderAuth(root, status.ok && status.needsSetup ? "setup" : "login", boot);
+  renderAuth(root, status.ok && status.needsSetup ? "setup" : "login", boot, "", { localMode: !!(status.ok && status.localMode) });
 }
 
 function showLeaveConfirm(onConfirm) {

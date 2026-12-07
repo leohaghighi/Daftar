@@ -37,6 +37,31 @@ import {
 const MAX_FAILURES = 10; // failed attempts allowed per IP...
 const FAILURE_WINDOW_MS = 15 * 60 * 1000; // ...within 15 minutes
 
+function isLocalMode(env) {
+  return !!(env && env.LOCAL_MODE === "1");
+}
+
+async function isLocalLockEnabled(env) {
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'local_lock_enabled'").first();
+  return !!(row && row.value === "1");
+}
+
+async function ensureLocalUser(env) {
+  let user = await env.DB.prepare("SELECT id, username, password_hash, password_salt, password_iterations FROM users ORDER BY id ASC LIMIT 1").first();
+  if (user) return user;
+  const now = Date.now();
+  const salt = randomHex(16);
+  const hash = await hashPassword(randomHex(32), salt, PBKDF2_ITERATIONS);
+  await db.createFirstUser(env.DB, {
+    username: "local",
+    hash,
+    salt,
+    iterations: PBKDF2_ITERATIONS,
+    now,
+  });
+  return await env.DB.prepare("SELECT id, username, password_hash, password_salt, password_iterations FROM users ORDER BY id ASC LIMIT 1").first();
+}
+
 function clientIp(request) {
   return request.headers.get("cf-connecting-ip") || "unknown";
 }
@@ -44,10 +69,16 @@ function clientIp(request) {
 // Returns { user_id, username, tokenHash } for a valid session, otherwise null.
 async function getCurrentUser(request, env) {
   const token = parseCookies(request.headers.get("cookie"))[COOKIE_NAME];
-  if (!token || !/^[0-9a-f]{64}$/.test(token)) return null;
-  const tokenHash = await sha256Hex(token);
-  const row = await db.getSessionUser(env.DB, tokenHash, Date.now());
-  return row ? { user_id: row.user_id, username: row.username, tokenHash } : null;
+  if (token && /^[0-9a-f]{64}$/.test(token)) {
+    const tokenHash = await sha256Hex(token);
+    const row = await db.getSessionUser(env.DB, tokenHash, Date.now());
+    if (row) return { user_id: row.user_id, username: row.username, tokenHash };
+  }
+  if (isLocalMode(env) && !(await isLocalLockEnabled(env))) {
+    const user = await ensureLocalUser(env);
+    if (user) return { user_id: user.id, username: user.username, tokenHash: null };
+  }
+  return null;
 }
 
 async function startSession(env, userId) {
@@ -107,9 +138,10 @@ async function handleSetup(request, env) {
 }
 
 async function handleLogin(request, env) {
+  const local = isLocalMode(env);
   const ip = clientIp(request);
   const now = Date.now();
-  if ((await db.countRecentLoginFailures(env.DB, ip, now - FAILURE_WINDOW_MS)) >= MAX_FAILURES) {
+  if (!local && (await db.countRecentLoginFailures(env.DB, ip, now - FAILURE_WINDOW_MS)) >= MAX_FAILURES) {
     return fail("too_many_attempts", 429);
   }
 
@@ -118,9 +150,11 @@ async function handleLogin(request, env) {
 
   const username = normalizeDigits(String(body.username || "")).trim().toLowerCase();
   const password = normalizeDigits(String(body.password || ""));
-  if (!username || !password || password.length > 200) return fail("invalid_credentials", 401);
+  if ((!local && !username) || !password || password.length > 200) return fail("invalid_credentials", 401);
 
-  const user = await db.getUserByUsername(env.DB, username);
+  const user = local && !username
+    ? await env.DB.prepare("SELECT id, username, password_hash, password_salt, password_iterations FROM users ORDER BY id ASC LIMIT 1").first()
+    : await db.getUserByUsername(env.DB, username);
   // Hash even when the user does not exist, so timing does not reveal valid usernames.
   const hash = await hashPassword(
     password,
@@ -167,7 +201,8 @@ export default {
         return json({ ok: true, db: !!row && row.ok === 1, backupToken: backupTokenConfigured(env) });
       }
       if (path === "/api/setup-status" && method === "GET") {
-        return json({ ok: true, needsSetup: (await db.countUsers(env.DB)) === 0 });
+        const local = isLocalMode(env);
+        return json({ ok: true, needsSetup: !local && (await db.countUsers(env.DB)) === 0, localMode: local });
       }
       if (path === "/api/setup" && method === "POST") return await handleSetup(request, env);
       if (path === "/api/login" && method === "POST") return await handleLogin(request, env);
@@ -184,7 +219,35 @@ export default {
 
       if (path === "/api/me" && method === "GET") {
         const settings = withDefaults(await db.getSettings(env.DB, { excludeImages: true }));
-        return json({ ok: true, user: { username: me.username }, settings });
+        return json({ ok: true, user: { username: me.username }, localMode: isLocalMode(env), settings });
+      }
+
+      if (path === "/api/local-lock" && method === "POST") {
+        if (!isLocalMode(env)) return fail("forbidden", 403);
+        const body = await readJson(request);
+        if (!body) return fail("bad_request", 400);
+        const enabled = !!body.enabled;
+        const lockOn = await isLocalLockEnabled(env);
+        const user = await db.getUserById(env.DB, me.user_id);
+        if (!user) return fail("not_logged_in", 401);
+        if (lockOn) {
+          const cur = normalizeDigits(String(body.currentPassword || ""));
+          const curHash = await hashPassword(cur, user.password_salt, user.password_iterations);
+          if (!safeEqual(curHash, user.password_hash)) return fail("wrong_current_password", 403);
+        }
+        if (enabled) {
+          const next = normalizeDigits(String(body.newPassword || ""));
+          if (next.length < 4 || next.length > 200) return fail("weak_password", 400);
+          const salt = randomHex(16);
+          const hash = await hashPassword(next, salt, PBKDF2_ITERATIONS);
+          await db.updateUserPassword(env.DB, me.user_id, { hash, salt, iterations: PBKDF2_ITERATIONS });
+          await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('local_lock_enabled', '1')").run();
+          const token = await startSession(env, me.user_id);
+          return json({ ok: true, enabled: true }, 200, { "set-cookie": sessionCookie(token) });
+        } else {
+          await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('local_lock_enabled', '0')").run();
+          return json({ ok: true, enabled: false });
+        }
       }
 
       if (path === "/api/change-password" && method === "POST") {
