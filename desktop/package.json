@@ -1,0 +1,43 @@
+{
+  "name": "daftar-desktop",
+  "version": "1.0.0",
+  "description": "Daftar offline Windows desktop wrapper",
+  "type": "module",
+  "main": "main.mjs",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win portable"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.8.1"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.daftar.desktop",
+    "productName": "Daftar",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.mjs",
+      "server.mjs",
+      "d1-local.mjs",
+      "package.json"
+    ],
+    "extraResources": [
+      { "from": "../src", "to": "src" },
+      { "from": "../public", "to": "public" },
+      { "from": "../migrations", "to": "migrations" }
+    ],
+    "win": {
+      "target": ["portable"],
+      "icon": "../public/icons/icon-512.png"
+    },
+    "portable": {
+      "artifactName": "Daftar-Windows-Portable.exe"
+    }
+  }
+}
