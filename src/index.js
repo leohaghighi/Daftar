@@ -41,6 +41,11 @@ function isLocalMode(env) {
   return !!(env && env.LOCAL_MODE === "1");
 }
 
+async function isOfflineKillSwitchOn(env) {
+  const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'offline_kill_switch'").first();
+  return !!(row && row.value === "1");
+}
+
 async function isLocalLockEnabled(env) {
   const row = await env.DB.prepare("SELECT value FROM settings WHERE key = 'local_lock_enabled'").first();
   return !!(row && row.value === "1");
@@ -320,7 +325,21 @@ export default {
 
       if (path === "/api/backup" && method === "GET") return await handleBackupExport(env);
       if (path === "/api/backup/preferences") return await handleBackupPreferences(request, env);
+      if (path === "/api/offline-kill-switch" && method === "POST") {
+        if (!isLocalMode(env)) return fail("forbidden", 403);
+        const body = await readJson(request);
+        if (!body) return fail("bad_request", 400);
+        const enabled = !!body.enabled;
+        await env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('offline_kill_switch', ?)")
+          .bind(enabled ? "1" : "0")
+          .run();
+        return json({ ok: true, enabled });
+      }
+
       if (path.startsWith("/api/telegram/")) {
+        if (isLocalMode(env) && (await isOfflineKillSwitchOn(env))) {
+          return fail("offline_mode_blocked", 403);
+        }
         const res = await handleTelegram(request, env, url);
         if (res) return res;
       }

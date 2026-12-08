@@ -182,6 +182,7 @@ const appDefaults = {
 export function setAppDefaults(s) {
   if (!s || typeof s !== "object") return;
   if (s.currency) setCurrency(s.currency);
+  if (s.offline_kill_switch !== undefined) appDefaults.offline_kill_switch = s.offline_kill_switch === "1" ? "1" : "0";
   if (s.default_show_balance !== undefined) appDefaults.default_show_balance = s.default_show_balance !== "0";
   if (s.default_return_credit_damaged !== undefined) appDefaults.default_return_credit_damaged = s.default_return_credit_damaged !== "0";
   if (["cash", "card", "other"].includes(s.default_payment_method)) appDefaults.default_payment_method = s.default_payment_method;
@@ -376,6 +377,7 @@ const ERRORS = {
   telegram_not_configured: "ابتدا ربات تلگرام را در پایین همین صفحه متصل کنید.",
   telegram_no_updates: "پیامی برای ربات پیدا نشد. ابتدا در تلگرام به ربات خود یک پیام (مثلاً /start) بفرستید و دوباره امتحان کنید.",
   telegram_api_error: "خطا در ارتباط با تلگرام. توکن ربات را بررسی کنید.",
+  offline_mode_blocked: "برنامه در حالت قطع کامل اینترنت است.",
   telegram_send_failed: "ارسال به تلگرام انجام نشد. توکن، شناسه چت و دسترسی ربات را بررسی کنید.",
   invalid_telegram_schedule: "بازهٔ زمان‌بندی تلگرام معتبر نیست.",
   telegram_file_not_found: "این فایل پشتیبان در تلگرام پیدا نشد یا منقضی شده است.",

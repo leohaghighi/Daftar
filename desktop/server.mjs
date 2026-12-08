@@ -57,8 +57,17 @@ export async function startLocalServer({ rootDir, DB }) {
 
   const env = {
     DB,
-    // Local offline mode: skips setup code and only asks for password if enabled in Settings.
     LOCAL_MODE: "1",
+  };
+
+  // Enforce offline kill switch on Node's global fetch as well.
+  const origFetch = globalThis.fetch.bind(globalThis);
+  globalThis.fetch = async (input, init) => {
+    const row = await DB.prepare("SELECT value FROM settings WHERE key = 'offline_kill_switch'").first();
+    if (row && row.value === "1") {
+      throw new Error("offline_mode_blocked");
+    }
+    return origFetch(input, init);
   };
 
   const server = http.createServer(async (req, res) => {
@@ -93,7 +102,6 @@ export async function startLocalServer({ rootDir, DB }) {
       const outHeaders = {};
       webRes.headers.forEach((v, k) => {
         if (k.toLowerCase() === "set-cookie") {
-          // __Host- cookies require HTTPS; rewrite to a localhost-compatible cookie locally.
           outHeaders[k] = v
             .replace(/^__Host-session=/, `${LOCAL_COOKIE}=`)
             .replace(/;\s*Secure/gi, "");

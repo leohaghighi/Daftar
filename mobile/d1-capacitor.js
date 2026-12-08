@@ -51,28 +51,47 @@ class CapacitorD1 {
     if (statements.length > 50) {
       throw new Error("too many queries (D1 limit is 50 per batch)");
     }
-    await this.db.execute("BEGIN TRANSACTION;", false);
-    try {
-      const out = [];
-      for (const s of statements) {
-        out.push(await s._exec(true));
-      }
-      await this.db.execute("COMMIT;", false);
-      return out;
-    } catch (e) {
-      try {
-        await this.db.execute("ROLLBACK;", false);
-      } catch {}
-      throw e;
+    if (!statements.length) return [];
+
+    const hasSelect = statements.some((s) => /^\s*(SELECT|WITH)/i.test(s.sql));
+    if (!hasSelect) {
+      const set = statements.map((s) => ({ statement: s.sql, values: s.args }));
+      await this.db.executeSet(set, true);
+      return statements.map(() => ({ results: [], meta: { changes: 1, last_row_id: 0 } }));
     }
+
+    const out = [];
+    for (const s of statements) {
+      out.push(await s._exec(false));
+    }
+    return out;
   }
+}
+
+function splitSqlStatements(sql) {
+  const cleaned = sql
+    .split(/\r?\n/)
+    .filter((line) => !line.trim().startsWith("--"))
+    .join("\n");
+  return cleaned
+    .split(";")
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
 export async function openAndroidDatabase(migrationFiles) {
   const sqlite = new SQLiteConnection(CapacitorSQLite);
-  const db = await sqlite.createConnection("daftar", false, "no-encryption", 1, false);
-  await db.open();
-  await db.execute("PRAGMA foreign_keys = ON;", false);
+  const isConn = (await sqlite.isConnection("daftar", false)).result;
+  const db = isConn
+    ? await sqlite.retrieveConnection("daftar", false)
+    : await sqlite.createConnection("daftar", false, "no-encryption", 1, false);
+
+  const isOpen = (await db.isDBOpen()).result;
+  if (!isOpen) await db.open();
+
+  try {
+    await db.execute("PRAGMA foreign_keys = ON;", false);
+  } catch {}
 
   await db.execute(
     `CREATE TABLE IF NOT EXISTS d1_migrations (
@@ -90,8 +109,11 @@ export async function openAndroidDatabase(migrationFiles) {
     if (applied.has(name)) continue;
     const res = await fetch(`/migrations/${name}`);
     const sql = await res.text();
-    await db.execute(sql, true);
-    await db.run("INSERT INTO d1_migrations (name) VALUES (?)", [name], true);
+    const stmts = splitSqlStatements(sql);
+    for (const stmt of stmts) {
+      await db.execute(stmt + ";", false);
+    }
+    await db.run("INSERT INTO d1_migrations (name) VALUES (?)", [name], false);
   }
 
   return new CapacitorD1(db);

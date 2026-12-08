@@ -2,7 +2,7 @@
 // Electron entry point for Daftar Windows Portable.
 // Stores daftar.db inside the user's AppData folder so updating the .exe never overwrites data.
 
-import { app, BrowserWindow, Menu } from "electron";
+import { app, BrowserWindow, Menu, session } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +21,18 @@ function resolveRootDir() {
 let dbHandle = null;
 let serverHandle = null;
 
+async function isKillSwitchOn() {
+  if (!dbHandle) return false;
+  try {
+    const row = await dbHandle.DB
+      .prepare("SELECT value FROM settings WHERE key = 'offline_kill_switch'")
+      .first();
+    return !!(row && row.value === "1");
+  } catch {
+    return false;
+  }
+}
+
 async function createWindow() {
   const rootDir = resolveRootDir();
   const dbPath = path.join(app.getPath("userData"), "daftar.db");
@@ -28,6 +40,21 @@ async function createWindow() {
 
   dbHandle = openLocalDatabase(dbPath, migrationsDir);
   serverHandle = await startLocalServer({ rootDir, DB: dbHandle.DB });
+
+  // Enforce offline kill switch at the Electron network layer as well.
+  let killOn = await isKillSwitchOn();
+  setInterval(async () => { killOn = await isKillSwitchOn(); }, 1500);
+
+  session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
+    if (!killOn) return callback({ cancel: false });
+    const u = details.url || "";
+    const allowed =
+      u.startsWith(serverHandle.url) ||
+      u.startsWith("devtools://") ||
+      u.startsWith("data:") ||
+      u.startsWith("blob:");
+    callback({ cancel: !allowed });
+  });
 
   Menu.setApplicationMenu(null);
 
