@@ -738,14 +738,19 @@ func uploadAssets(token, accID, workerName string, files map[string][]byte) (str
 
 	completionJWT := session.JWT
 	for _, bucket := range session.Buckets {
-		payloadMap := make(map[string]string, len(bucket))
+		var bBuf bytes.Buffer
+		bmw := multipart.NewWriter(&bBuf)
 		for _, h := range bucket {
-			payloadMap[h] = base64.StdEncoding.EncodeToString(byHash[h])
+			if err := bmw.WriteField(h, base64.StdEncoding.EncodeToString(byHash[h])); err != nil {
+				return "", err
+			}
 		}
-		bBody, _ := json.Marshal(payloadMap)
+		if err := bmw.Close(); err != nil {
+			return "", err
+		}
 		// Asset bucket upload uses the short-lived session JWT as Bearer token
 		bRes, err := cfRequest("POST", "/accounts/"+accID+"/workers/assets/upload?base64=true",
-			session.JWT, bytes.NewReader(bBody), "application/json")
+			session.JWT, &bBuf, bmw.FormDataContentType())
 		if err != nil {
 			return "", err
 		}
