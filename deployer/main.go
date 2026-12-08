@@ -535,9 +535,11 @@ func downloadRepoBundle() (*RepoBundle, error) {
 		if strings.HasPrefix(rel, "public/") {
 			assetPath := "/" + strings.TrimPrefix(rel, "public/")
 			bundle.PublicFiles[assetPath] = content
+			if rel == "public/js/jalali.js" {
+				bundle.SrcFiles[rel] = content
+			}
 		} else if strings.HasPrefix(rel, "src/") && strings.HasSuffix(rel, ".js") {
-			modName := strings.TrimPrefix(rel, "src/")
-			bundle.SrcFiles[modName] = content
+			bundle.SrcFiles[rel] = content
 		} else if strings.HasPrefix(rel, "migrations/") && strings.HasSuffix(rel, ".sql") {
 			migName := strings.TrimPrefix(rel, "migrations/")
 			bundle.Migrations[migName] = string(content)
@@ -769,7 +771,7 @@ func deployWorkerScript(token, accID, workerName, dbID, assetsJWT string, srcFil
 	mw := multipart.NewWriter(&body)
 
 	metadata := map[string]any{
-		"main_module":        "index.js",
+		"main_module":        "src/index.js",
 		"compatibility_date": "2026-10-01",
 		"bindings": []map[string]any{
 			{"type": "d1", "name": "DB", "id": dbID},
