@@ -5,7 +5,7 @@ import { api, setUnauthorizedHandler, clearWorkshopImagesCache } from "./api.js"
 import { iconSpan } from "./icons.js";
 
 import {
-  h, toFaDigits, jalaliText, setAppDefaults, getAppDefaults, formatMoney, parseHomeShortcuts, parseHomeSections, clearAllRouteStates, skeleton,
+  h, toFaDigits, jalaliText, setAppDefaults, getAppDefaults, formatMoney, parseHomeShortcuts, parseHomeSections, clearAllRouteStates, skeleton, resetSubnavState,
 } from "./util.js";
 import { JALALI_MONTHS, isoToJalaliParts, todayIso } from "./jalali.js";
 // Route modules are lazy-loaded via dynamic import() on navigation.
@@ -319,7 +319,7 @@ function handleBackClick() {
 }
 
 function drawShell() {
-  view = h("main", { class: "container" });
+  view = h("main", { id: "view", class: "container" });
   const markDirty = (e) => {
     if (e.target && e.target.closest("form")) formDirty = true;
   };
@@ -418,11 +418,20 @@ async function loadAndRun(seq, modulePath, fn) {
   }
 }
 
+const SUBNAV_HASHES = new Set([
+  "#/accounts", "#/parties", "#/payments",
+  "#/stock", "#/stock/increase", "#/products/bulk-price",
+  "#/invoices", "#/invoices/sale", "#/invoices/purchase", "#/invoices/shipping", "#/returns",
+]);
+
 function route() {
   if (!view) return;
   const seq = ++routeSeq;
   formDirty = false;
+  view.classList.remove("tab-slide-left", "tab-slide-right");
   const hash = location.hash || "#/";
+  const baseHash = hash.split("?")[0];
+  if (!SUBNAV_HASHES.has(baseHash)) resetSubnavState();
   if (hash === "#/" || hash === "#") {
     navStack = [];
     clearAllRouteStates();
@@ -816,6 +825,41 @@ function renderHome(seq) {
 }
 
 function renderMore() {
+  const versionLabel = h("span", { class: "version-badge" }, "نسخه فعلی: …");
+  const updateMsg = h("div", { class: "hint", style: "margin-top:8px" });
+  const checkBtn = h("button", {
+    type: "button",
+    class: "btn btn-small",
+    onclick: async () => {
+      checkBtn.disabled = true;
+      checkBtn.textContent = "در حال بررسی…";
+      updateMsg.textContent = "";
+      const info = await checkRemoteUpdate(true, true);
+      checkBtn.disabled = false;
+      checkBtn.textContent = "بررسی بروزرسانی";
+      if (!info) {
+        updateMsg.textContent = "خطا در ارتباط با سرور یا گیت‌هاب.";
+        return;
+      }
+      if (info.currentVersion) {
+        versionLabel.textContent = "نسخه فعلی: " + toFaDigits(info.currentVersion);
+      }
+      if (info.offlineBlocked) {
+        updateMsg.textContent = "حالت قطع کامل اینترنت روشن است.";
+      } else if (info.hasUpdate) {
+        updateMsg.textContent = "نسخه جدید (" + toFaDigits(info.latestVersion) + ") موجود است!";
+      } else {
+        updateMsg.textContent = "شما از آخرین نسخه استفاده می‌کنید ✅";
+      }
+    },
+  }, "بررسی بروزرسانی");
+
+  api("/api/health").then((r) => {
+    if (r && r.ok && r.version) {
+      versionLabel.textContent = "نسخه فعلی: " + toFaDigits(r.version);
+    }
+  }).catch(() => {});
+
   view.replaceChildren(
     h("h1", { class: "page-title" }, "بیشتر"),
     h("div", { class: "card" },
@@ -828,6 +872,13 @@ function renderMore() {
         h("a", { class: "quick-row-item", href: "#/data-manage" }, h("span", { class: "quick-row-left" }, iconSpan("🗂️"), "مدیریت اطلاعات"), h("span", { class: "quick-row-arrow" }, "←")),
         h("a", { class: "quick-row-item", href: "#/settings" }, h("span", { class: "quick-row-left" }, iconSpan("⚙️"), "تنظیمات"), h("span", { class: "quick-row-arrow" }, "←"))
       )
+    ),
+    h("div", { class: "card" },
+      h("div", { class: "version-row" },
+        versionLabel,
+        checkBtn
+      ),
+      updateMsg
     ),
     h("button", {
       type: "button",
@@ -907,8 +958,104 @@ async function checkForUpdateModal(needsReload) {
   } catch {}
 }
 
+function getAppPlatform() {
+  if (!window.__daftarLocalMode) return "web";
+  if (window.Capacitor || /Android/i.test(navigator.userAgent)) return "android";
+  return "windows";
+}
+
+function showRemoteUpdateModal(info) {
+  if (updateModalOpen || !info || !info.hasUpdate) return;
+  updateModalOpen = true;
+  document.documentElement.classList.add("modal-open");
+  document.body.classList.add("modal-open");
+  const platform = getAppPlatform();
+  const backdrop = h("div", { class: "modal-backdrop" });
+  backdrop.addEventListener("touchmove", (e) => {
+    if (!e.target.closest(".update-notes-list")) e.preventDefault();
+  }, { passive: false });
+
+  const dismiss = () => {
+    localStorage.setItem("daftar_remote_dismissed_" + info.latestVersion, String(Date.now()));
+    updateModalOpen = false;
+    document.documentElement.classList.remove("modal-open");
+    document.body.classList.remove("modal-open");
+    backdrop.remove();
+  };
+
+  let descText = "نسخه جدید دفتر (" + toFaDigits(info.latestVersion) + ") منتشر شده است (نسخه فعلی شما: " + toFaDigits(info.currentVersion) + ").";
+  if (platform === "web") {
+    descText += " برای بروزرسانی پنل وب، از ابزار Daftar-Deployer.exe استفاده کنید.";
+  } else if (platform === "windows") {
+    descText += " می‌توانید نسخه جدید ویندوز را از گیت‌هاب دانلود و جایگزین کنید (اطلاعات شما محفوظ می‌ماند).";
+  } else {
+    descText += " می‌توانید نسخه جدید اندروید را از صفحه گیت‌هاب دانلود و نصب کنید.";
+  }
+
+  const releases = Array.isArray(info.releases) && info.releases.length > 0
+    ? info.releases
+    : [{ version: info.latestVersion, title: info.latestTitle || ("نسخه " + toFaDigits(info.latestVersion)), notes: [] }];
+
+  const actionButtons = [];
+  if (platform === "windows" || platform === "android") {
+    actionButtons.push(
+      h("button", {
+        type: "button",
+        class: "btn btn-primary btn-block",
+        onclick: () => {
+          window.open(info.releasesUrl || "https://github.com/leohaghighi/Daftar/releases/latest", "_blank", "noopener");
+          dismiss();
+        },
+      }, "دانلود نسخه جدید از گیت‌هاب")
+    );
+  }
+  actionButtons.push(
+    h("button", {
+      type: "button",
+      class: platform === "web" ? "btn btn-primary btn-block" : "btn btn-block",
+      style: platform === "web" ? "" : "margin-top:8px",
+      onclick: dismiss,
+    }, platform === "web" ? "متوجه شدم" : "بعداً")
+  );
+
+  backdrop.append(
+    h("div", { class: "modal-sheet" },
+      h("h2", { class: "section-title" }, "نسخه جدید آماده است"),
+      h("p", { class: "hint", style: "margin-top:0" }, descText),
+      h("div", { class: "update-notes-list" },
+        ...releases.map((rel) =>
+          h("div", { class: "update-release" },
+            h("div", { class: "update-release-title" }, rel.title || ("نسخه " + toFaDigits(rel.version))),
+            h("ul", null, ...(rel.notes || []).map((n) => h("li", null, n)))
+          )
+        )
+      ),
+      ...actionButtons
+    )
+  );
+  document.body.append(backdrop);
+}
+
+async function checkRemoteUpdate(force = false, alwaysShowModal = false) {
+  try {
+    const res = await api("/api/update-check" + (force ? "?force=1" : ""));
+    if (!res || !res.ok) return null;
+    if (res.hasUpdate) {
+      const dismissedAt = Number(localStorage.getItem("daftar_remote_dismissed_" + res.latestVersion) || 0);
+      const oneDay = 24 * 60 * 60 * 1000;
+      if (alwaysShowModal || !dismissedAt || Date.now() - dismissedAt >= oneDay) {
+        showRemoteUpdateModal(res);
+      }
+    }
+    return res;
+  } catch {
+    return null;
+  }
+}
+
 function initVersionWatcher() {
   checkForUpdateModal(false);
+  checkRemoteUpdate(false, false);
   if ("serviceWorker" in navigator) {
     let reloaded = false;
     navigator.serviceWorker.addEventListener("controllerchange", () => {

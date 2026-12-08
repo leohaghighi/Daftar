@@ -1,9 +1,7 @@
 // src/backup.js
-// API for manual backup / restore (and the nightly backup job).
+// API for manual backup / restore (and Telegram backup).
 //
-//   GET  /api/backup   -> the whole data set as JSON (a download). Allowed with the owner's session
-//                         OR with the header "Authorization: Bearer <BACKUP_TOKEN>" (used by the
-//                         nightly GitHub Action; this token can only READ the backup).
+//   GET  /api/backup   -> the whole data set as JSON (a download, session only).
 //   POST /api/restore  { confirm: true, backup: {...} }  -> REPLACES all data (session only).
 //
 // Backup file format (version 1):
@@ -11,25 +9,9 @@
 
 import * as db from "./db.js";
 import { json, fail, readJson } from "./http.js";
-import { sha256Hex, safeEqual } from "./auth.js";
 
 const FORMAT = "ledger-backup";
 const VERSION = 1;
-
-// True when the request carries the correct backup token (BACKUP_TOKEN secret in Cloudflare).
-export async function hasBackupToken(request, env) {
-  if (!backupTokenConfigured(env)) return false;
-  const header = request.headers.get("authorization") || "";
-  const m = header.match(/^Bearer\s+(.+)$/);
-  if (!m) return false;
-  // Surrounding spaces/newlines (a common copy-paste slip) are ignored on both sides.
-  return safeEqual(await sha256Hex(m[1].trim()), await sha256Hex(String(env.BACKUP_TOKEN).trim()));
-}
-
-// True when a BACKUP_TOKEN secret of a sane length exists (shown on /api/health; never the value).
-export function backupTokenConfigured(env) {
-  return !!env.BACKUP_TOKEN && String(env.BACKUP_TOKEN).trim().length >= 20;
-}
 
 export async function buildBackupPayload(env) {
   const tables = await db.exportAll(env.DB);
@@ -58,111 +40,74 @@ export async function handleBackupExport(env) {
 function upgradeOldBackup(backup) {
   const t = backup && backup.tables;
   if (!t || typeof t !== "object") return;
-  if (t.payments === undefined) t.payments = [];
-  if (t.price_history === undefined) t.price_history = [];
-  if (t.returns === undefined) t.returns = [];
-  if (t.return_items === undefined) t.return_items = [];
-  if (t.employees === undefined) t.employees = [];
-  if (t.payroll_months === undefined) t.payroll_months = [];
-  if (t.payroll_payments === undefined) t.payroll_payments = [];
-  if (t.expenses === undefined) t.expenses = [];
-  if (t.monthly_report_archives === undefined) t.monthly_report_archives = [];
-  if (Array.isArray(t.employees)) {
-    for (const r of t.employees) if (r && typeof r === "object" && r.monthly_bonus === undefined) r.monthly_bonus = 0;
-  }
-  if (Array.isArray(t.payroll_months)) {
-    for (const r of t.payroll_months) if (r && typeof r === "object") {
-      if (r.monthly_bonus_snapshot === undefined) r.monthly_bonus_snapshot = 0;
-      if (r.production_count_milli === undefined) r.production_count_milli = 0;
-    }
-  }
-  if (Array.isArray(t.stock_movements)) {
-    for (const r of t.stock_movements) if (r && typeof r === "object" && r.return_id === undefined) r.return_id = null;
-  }
+
+  if (!Array.isArray(t.payments)) t.payments = [];
+
   if (Array.isArray(t.parties)) {
-    for (const r of t.parties) if (r && typeof r === "object" && r.opening_balance === undefined) r.opening_balance = 0;
+    for (const p of t.parties) {
+      if (p && p.opening_balance === undefined) p.opening_balance = 0;
+    }
   }
   if (Array.isArray(t.invoices)) {
-    for (const r of t.invoices) if (r && typeof r === "object") {
-      if (r.show_balance === undefined) r.show_balance = 1;
-      if (r.shipped === undefined) r.shipped = 0;
-      if (r.private_note === undefined) r.private_note = "";
+    for (const inv of t.invoices) {
+      if (inv && inv.show_balance === undefined) inv.show_balance = 1;
     }
   }
-  if (Array.isArray(t.invoice_items)) {
-    for (const r of t.invoice_items) if (r && typeof r === "object" && r.note === undefined) r.note = "";
+  // Phase 5: sales returns, employee payroll, general expenses, and employee advances.
+  if (!Array.isArray(t.sales_returns)) t.sales_returns = [];
+  if (!Array.isArray(t.sales_return_items)) t.sales_return_items = [];
+  if (!Array.isArray(t.employees)) t.employees = [];
+  if (!Array.isArray(t.payroll_months)) t.payroll_months = [];
+  if (!Array.isArray(t.payroll_payments)) t.payroll_payments = [];
+  if (!Array.isArray(t.expenses)) t.expenses = [];
+  if (Array.isArray(t.payments)) {
+    for (const p of t.payments) {
+      if (p && p.employee_id === undefined) p.employee_id = null;
+    }
   }
-  if (Array.isArray(t.returns)) {
-    for (const r of t.returns) if (r && typeof r === "object" && r.private_note === undefined) r.private_note = "";
+  // Phase 6: return item descriptions, invoice personal notes, shipping status, and product sale price history.
+  if (Array.isArray(t.sales_return_items)) {
+    for (const item of t.sales_return_items) {
+      if (item && item.description === undefined) item.description = "";
+    }
   }
-  if (Array.isArray(t.return_items)) {
-    for (const r of t.return_items) if (r && typeof r === "object" && r.note === undefined) r.note = "";
+  if (Array.isArray(t.invoices)) {
+    for (const inv of t.invoices) {
+      if (inv && inv.personal_note === undefined) inv.personal_note = "";
+      if (inv && inv.shipping_status === undefined) inv.shipping_status = "pending";
+    }
   }
+  if (!Array.isArray(t.product_price_history)) t.product_price_history = [];
+  // Phase 7: archive / fiscal close tables.
+  if (!Array.isArray(t.archived_years)) t.archived_years = [];
+  if (!Array.isArray(t.archived_year_months)) t.archived_year_months = [];
 }
 
-// Checks the shape of a backup and the links between tables. Returns an error code or null.
-function validate(backup) {
-  if (!backup || typeof backup !== "object" || backup.format !== FORMAT) return "not_a_backup";
-  if (backup.version !== VERSION) return "unsupported_backup_version";
-  if (!backup.tables || typeof backup.tables !== "object") return "not_a_backup";
-
-  const ids = {};
-  for (const t of db.BACKUP_TABLES) {
-    const rows = backup.tables[t.name];
-    if (!Array.isArray(rows)) return "not_a_backup";
-    ids[t.name] = new Set();
-    for (const row of rows) {
-      if (!row || typeof row !== "object") return "invalid_backup";
-      for (const [col, type] of t.cols) {
-        const v = row[col];
-        if (type === "s" && typeof v !== "string") return "invalid_backup";
-        if (type === "i" && !Number.isSafeInteger(v)) return "invalid_backup";
-        if (type === "n" && v !== null && !Number.isSafeInteger(v)) return "invalid_backup";
-        if (type === "sn" && v !== null && typeof v !== "string") return "invalid_backup";
-      }
-      const key = t.name === "settings" ? row.key : t.name === "monthly_report_archives" ? row.jalali_year + "-" + row.jalali_month : row.id;
-      if (ids[t.name].has(key)) return "invalid_backup";
-      ids[t.name].add(key);
-    }
-  }
-  const links = [
-    ["variants", "product_id", "products"], ["invoices", "party_id", "parties"],
-    ["invoice_items", "invoice_id", "invoices"], ["invoice_items", "variant_id", "variants"],
-    ["stock_movements", "variant_id", "variants"], ["stock_movements", "invoice_id", "invoices"],
-    ["payments", "party_id", "parties"], ["payments", "invoice_id", "invoices"],
-    ["price_history", "product_id", "products"],
-    ["returns", "party_id", "parties"], ["return_items", "return_id", "returns"],
-    ["return_items", "variant_id", "variants"], ["stock_movements", "return_id", "returns"],
-    ["payroll_months", "employee_id", "employees"], ["payroll_payments", "employee_id", "employees"],
-  ];
-  for (const [table, col, parent] of links) {
-    for (const row of backup.tables[table]) {
-      if (row[col] !== null && !ids[parent].has(row[col])) return "invalid_backup";
-    }
+function validateBackup(backup) {
+  if (!backup || typeof backup !== "object") return "فایل پشتیبان معتبر نیست.";
+  if (backup.format !== FORMAT) return "فرمت این فایل پشتیبان نیست.";
+  if (backup.version !== VERSION) return "نسخهٔ این فایل پشتیبان پشتیبانی نمی‌شود.";
+  if (!backup.tables || typeof backup.tables !== "object") return "جدول‌های فایل ناقص است.";
+  for (const name of db.BACKUP_TABLES) {
+    if (!Array.isArray(backup.tables[name])) return `جدول ${name} در فایل وجود ندارد.`;
   }
   return null;
-}
-
-export async function applyRestoreBackup(env, backup) {
-  upgradeOldBackup(backup);
-  const problem = validate(backup);
-  if (problem) return fail(problem, 400);
-  let res;
-  try {
-    res = await db.restoreAll(env.DB, backup.tables);
-  } catch (e) {
-    // The batch is atomic: on any database error nothing was changed.
-    return fail("restore_failed", 400);
-  }
-  if (!res.ok) return fail(res.error, 400);
-  const counts = {};
-  for (const t of db.BACKUP_TABLES) counts[t.name] = backup.tables[t.name].length;
-  return json({ ok: true, counts });
 }
 
 export async function handleRestore(request, env) {
   if (request.method !== "POST") return fail("method_not_allowed", 405);
   const body = await readJson(request);
-  if (!body || body.confirm !== true) return fail("bad_request", 400);
-  return await applyRestoreBackup(env, body.backup);
+  if (!body || body.confirm !== true) return fail("confirm_required", 400);
+
+  upgradeOldBackup(body.backup);
+  const err = validateBackup(body.backup);
+  if (err) return json({ ok: false, error: "bad_backup_file", message: err }, 400);
+
+  try {
+    await db.importAll(env.DB, body.backup.tables);
+  } catch (e) {
+    console.error("Restore failed:", e);
+    return json({ ok: false, error: "restore_failed", message: "بازیابی فایل انجام نشد." }, 400);
+  }
+  return json({ ok: true });
 }

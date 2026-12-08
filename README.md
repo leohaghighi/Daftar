@@ -24,7 +24,7 @@ Designed with zero external CDNs, minimal dependencies, and full Jalali calendar
 * **Expenses & Reports (`#/expenses`, `#/reports`):**
   * General workshop expenses and SQL-aggregated monthly/annual financial & production reports.
 * **Backups & Data Management (`#/backup`, `#/data-manage`):**
-  * Full JSON export & restore (100% compatible between the online PWA and offline desktop app), automated Telegram backup scheduling, and optional nightly GitHub Actions backup to a private repository.
+  * Full JSON export & restore (100% compatible between the online PWA and offline desktop app), automated Telegram backup scheduling.
 
 ---
 
@@ -74,13 +74,12 @@ In your GitHub repository, go to **Settings** → **Environments** → **New env
      * `CLOUDFLARE_API_TOKEN`: your Cloudflare API token.
      * `CLOUDFLARE_ACCOUNT_ID`: your Cloudflare Account ID.
      * `SETUP_CODE`: a secret code you choose for the first-time `/api/setup` screen.
-     * `BACKUP_TOKEN`: a long random string (20+ chars) for `/api/backup`.
    * **Environment variables:**
      * `WORKER_NAME`: your Worker name (e.g. `daftar`). Defaults to `ledger` if omitted.
      * `D1_DATABASE_NAME`: your D1 database name (e.g. `daftar-db`). Defaults to `ledger-db` if omitted.
      * `D1_DATABASE_ID` *(optional)*: leave empty on a fresh install—the workflow creates `D1_DATABASE_NAME` automatically.
 2. *(Optional, for a separate dev database)* Create a second environment named **`development`** (used by the `dev` branch):
-   * Add the same 4 secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `SETUP_CODE`, `BACKUP_TOKEN`).
+   * Add the same 3 secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `SETUP_CODE`).
    * Add the 2 variables (`WORKER_NAME`, e.g. `daftar-dev`, and `D1_DATABASE_NAME`, e.g. `daftar-db-dev`).
    * Pushing to `dev` deploys to a completely separate Worker and database so live data is never touched, and merging `dev` → `main` causes zero conflicts.
 
@@ -89,11 +88,13 @@ In your GitHub repository, go to **Settings** → **Environments** → **New env
 2. Open your Worker URL (`https://<WORKER_NAME>.<your-subdomain>.workers.dev/`).
 3. Enter your `SETUP_CODE`, choose a username, and set a strong password (at least 8 characters).
 
-### 5. Optional Nightly GitHub Backup (`.github/workflows/nightly-backup.yml`)
-1. Create a **private** GitHub repository (e.g., `daftar-backups`).
-2. In your app repository under **Settings** → **Secrets and variables** → **Actions**:
-   * **Secrets:** `BACKUP_TOKEN` (same as Cloudflare) and `BACKUPS_PAT` (Fine-Grained PAT with **Contents: Read and write** on your backup repo only).
-   * **Variables:** `APP_URL` (your live Worker URL) and `BACKUPS_REPO` (`your-username/daftar-backups`).
+### 5. Multi-User Deployment Without Forking (`Daftar-Deployer.exe`)
+If you want to deploy isolated instances (1 Worker + 1 D1 database per user) without forking the repository or using GitHub Secrets:
+1. Download **`Daftar-Deployer.exe`** from GitHub **Releases** (or **Actions → Build Deployer Wizard**).
+2. Double-click `Daftar-Deployer.exe` and choose **Deploy New Panel**.
+3. The wizard opens Cloudflare's API Token page with all required permissions pre-filled—click **Create Token → Copy**, and the wizard auto-detects it from your clipboard, creates the D1 database + Worker from `main`, and prints the live URL and one-time `SETUP_CODE`.
+4. Open the URL and create the username and password directly in the PWA.
+5. Later, run `Daftar-Deployer.exe` and choose **Update an Existing Panel** or **Update ALL Saved Panels** to push new releases without touching user data or passwords.
 
 ---
 

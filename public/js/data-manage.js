@@ -173,6 +173,7 @@ function openManager(view, savedState) {
 
   const listBox = h("div", { class: "list dm-list" });
   const importBox = h("div");
+  const tabBody = h("div", null, h("h1", { class: "page-title" }, "مدیریت اطلاعات"), filterCard, actionBar, countEl, listBox, importBox);
 
   function drawTabs() {
     tabBar.replaceChildren(
@@ -634,7 +635,12 @@ function openManager(view, savedState) {
 
   function switchTab(next) {
     if (next === activeTab) return;
+    const prevIdx = TABS.findIndex((t) => t.id === activeTab);
+    const nextIdx = TABS.findIndex((t) => t.id === next);
     activeTab = next;
+    tabBody.classList.remove("tab-pane-left", "tab-pane-right");
+    void tabBody.offsetWidth;
+    tabBody.classList.add(nextIdx > prevIdx ? "tab-pane-left" : "tab-pane-right");
     selectedIds.clear();
     filters.q = "";
     filters.role = "";
@@ -649,12 +655,7 @@ function openManager(view, savedState) {
 
   view.replaceChildren(
     tabBar,
-    h("h1", { class: "page-title" }, "مدیریت اطلاعات"),
-    filterCard,
-    actionBar,
-    countEl,
-    listBox,
-    importBox
+    tabBody
   );
 
   drawTabs();

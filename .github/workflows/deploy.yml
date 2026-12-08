@@ -9,7 +9,6 @@
 #
 # Optional GitHub Secrets (synced automatically if provided):
 #   SETUP_CODE             - One-time code for /api/setup on a fresh database
-#   BACKUP_TOKEN           - Bearer token used by nightly-backup.yml to read /api/backup
 #
 # Optional GitHub Variables (per Environment):
 #   WORKER_NAME            - Defaults to "ledger" (main) or "ledger-dev" (dev)
@@ -121,12 +120,8 @@ jobs:
       - name: Sync optional Worker secrets
         env:
           SETUP_CODE: ${{ secrets.SETUP_CODE }}
-          BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
         run: |
           set -euo pipefail
           if [ -n "${SETUP_CODE:-}" ]; then
             printf "%s" "$SETUP_CODE" | npx --yes wrangler secret put SETUP_CODE
-          fi
-          if [ -n "${BACKUP_TOKEN:-}" ]; then
-            printf "%s" "$BACKUP_TOKEN" | npx --yes wrangler secret put BACKUP_TOKEN
           fi

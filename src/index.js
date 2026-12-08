@@ -18,7 +18,8 @@ import { handleAccounts } from "./accounts.js";
 import { handleReset } from "./reset.js";
 import { handleDataManage } from "./data-manage.js";
 import { handleFiscal } from "./fiscal.js";
-import { hasBackupToken, backupTokenConfigured, handleBackupExport, handleRestore } from "./backup.js";
+import { handleBackupExport, handleRestore } from "./backup.js";
+import { APP_VERSION, VERSION_URL, RELEASES_URL } from "./version.js";
 import { handleTelegram, handleScheduledBackup, handleBackupPreferences } from "./telegram.js";
 import {
   PBKDF2_ITERATIONS,
@@ -187,6 +188,97 @@ async function handleLogout(request, env) {
   return json({ ok: true }, 200, { "set-cookie": clearSessionCookie() });
 }
 
+const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+async function handleUpdateCheck(env, url) {
+  if (isLocalMode(env) && (await isOfflineKillSwitchOn(env))) {
+    return json({
+      ok: true,
+      currentVersion: APP_VERSION,
+      latestVersion: APP_VERSION,
+      hasUpdate: false,
+      offlineBlocked: true,
+      releases: [],
+      releasesUrl: RELEASES_URL,
+    });
+  }
+
+  const force = url.searchParams.get("force") === "1";
+  const now = Date.now();
+  const rows = await env.DB.prepare(
+    "SELECT key, value FROM settings WHERE key IN ('update_check_at', 'update_check_data')"
+  ).all();
+  const map = {};
+  for (const r of rows.results || []) map[r.key] = r.value;
+
+  const checkedAt = Number(map.update_check_at) || 0;
+  if (!force && checkedAt > 0 && now - checkedAt < UPDATE_CHECK_INTERVAL_MS && map.update_check_data) {
+    try {
+      const cached = JSON.parse(map.update_check_data);
+      const latestVersion = Number(cached.version) || APP_VERSION;
+      const releases = Array.isArray(cached.releases)
+        ? cached.releases.filter((r) => Number(r.version) > APP_VERSION)
+        : [];
+      return json({
+        ok: true,
+        currentVersion: APP_VERSION,
+        latestVersion,
+        hasUpdate: latestVersion > APP_VERSION,
+        latestTitle: releases[0] ? releases[0].title || "" : "",
+        releases,
+        releasesUrl: RELEASES_URL,
+        checkedAt,
+        cached: true,
+      });
+    } catch {}
+  }
+
+  try {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
+    let res;
+    try {
+      res = await fetch(VERSION_URL + "?t=" + now, {
+        cache: "no-store",
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    if (!res.ok) return fail("update_check_failed", 502);
+    const data = await res.json();
+    const latestVersion = Number(data && data.version) || APP_VERSION;
+    const allReleases = Array.isArray(data && data.releases) ? data.releases : [];
+    const releases = allReleases.filter((r) => Number(r.version) > APP_VERSION);
+    const payload = JSON.stringify({ version: latestVersion, releases: allReleases.slice(0, 10) });
+
+    await env.DB.batch([
+      env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('update_check_at', ?)").bind(String(now)),
+      env.DB.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('update_check_data', ?)").bind(payload),
+    ]);
+
+    return json({
+      ok: true,
+      currentVersion: APP_VERSION,
+      latestVersion,
+      hasUpdate: latestVersion > APP_VERSION,
+      latestTitle: releases[0] ? releases[0].title || "" : "",
+      releases,
+      releasesUrl: RELEASES_URL,
+      checkedAt: now,
+      cached: false,
+    });
+  } catch (err) {
+    console.error("Update check failed:", err);
+    return json({
+      ok: false,
+      error: "update_check_failed",
+      currentVersion: APP_VERSION,
+      releasesUrl: RELEASES_URL,
+    }, 502);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -203,7 +295,7 @@ export default {
       // ---- Public routes ----
       if (path === "/api/health" && method === "GET") {
         const row = await env.DB.prepare("SELECT 1 AS ok").first();
-        return json({ ok: true, db: !!row && row.ok === 1, backupToken: backupTokenConfigured(env) });
+        return json({ ok: true, db: !!row && row.ok === 1, version: APP_VERSION });
       }
       if (path === "/api/setup-status" && method === "GET") {
         const local = isLocalMode(env);
@@ -213,14 +305,13 @@ export default {
       if (path === "/api/login" && method === "POST") return await handleLogin(request, env);
       if (path === "/api/logout" && method === "POST") return await handleLogout(request, env);
 
-      // Nightly backup job: read-only access with the BACKUP_TOKEN secret (no login cookie).
-      if (path === "/api/backup" && method === "GET" && (await hasBackupToken(request, env))) {
-        return await handleBackupExport(env);
-      }
-
       // ---- Everything below requires a logged-in user ----
       const me = await getCurrentUser(request, env);
       if (!me) return fail("not_logged_in", 401);
+
+      if (path === "/api/update-check" && method === "GET") {
+        return await handleUpdateCheck(env, url);
+      }
 
       if (path === "/api/me" && method === "GET") {
         const settings = withDefaults(await db.getSettings(env.DB, { excludeImages: true }));
