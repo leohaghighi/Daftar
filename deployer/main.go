@@ -708,19 +708,54 @@ func applyMigrations(token, accID, dbID string, migrations map[string]string) er
 	return nil
 }
 
+func assetMimeType(assetPath string) string {
+	switch strings.ToLower(filepath.Ext(assetPath)) {
+	case ".html":
+		return "text/html; charset=utf-8"
+	case ".js", ".mjs":
+		return "application/javascript; charset=utf-8"
+	case ".css":
+		return "text/css; charset=utf-8"
+	case ".json":
+		return "application/json; charset=utf-8"
+	case ".webmanifest":
+		return "application/manifest+json; charset=utf-8"
+	case ".png":
+		return "image/png"
+	case ".jpg", ".jpeg":
+		return "image/jpeg"
+	case ".svg":
+		return "image/svg+xml"
+	case ".woff2":
+		return "font/woff2"
+	case ".txt":
+		return "text/plain; charset=utf-8"
+	default:
+		return "application/octet-stream"
+	}
+}
+
 func uploadAssets(token, accID, workerName string, files map[string][]byte) (string, error) {
 	type manifestEntry struct {
 		Hash string `json:"hash"`
 		Size int    `json:"size"`
 	}
+	type assetItem struct {
+		data []byte
+		mime string
+	}
 	manifest := make(map[string]manifestEntry, len(files))
-	byHash := make(map[string][]byte, len(files))
+	byHash := make(map[string]assetItem, len(files))
 
 	for path, content := range files {
-		sum := sha256.Sum256(content)
-		hash := hex.EncodeToString(sum[:])[:32]
+		mime := assetMimeType(path)
+		h := sha256.New()
+		h.Write(content)
+		h.Write([]byte{0})
+		h.Write([]byte(mime))
+		hash := hex.EncodeToString(h.Sum(nil))[:32]
 		manifest[path] = manifestEntry{Hash: hash, Size: len(content)}
-		byHash[hash] = content
+		byHash[hash] = assetItem{data: content, mime: mime}
 	}
 
 	reqBody, _ := json.Marshal(map[string]any{"manifest": manifest})
@@ -743,7 +778,15 @@ func uploadAssets(token, accID, workerName string, files map[string][]byte) (str
 		var bBuf bytes.Buffer
 		bmw := multipart.NewWriter(&bBuf)
 		for _, h := range bucket {
-			if err := bmw.WriteField(h, base64.StdEncoding.EncodeToString(byHash[h])); err != nil {
+			item := byHash[h]
+			hdr := make(textproto.MIMEHeader)
+			hdr.Set("Content-Disposition", fmt.Sprintf(`form-data; name="%s"; filename="%s"`, h, h))
+			hdr.Set("Content-Type", item.mime)
+			part, err := bmw.CreatePart(hdr)
+			if err != nil {
+				return "", err
+			}
+			if _, err := part.Write([]byte(base64.StdEncoding.EncodeToString(item.data))); err != nil {
 				return "", err
 			}
 		}
