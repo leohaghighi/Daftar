@@ -1,9 +1,7 @@
 // src/backup.js
-// API for manual backup / restore (and the nightly backup job).
+// API for manual backup / restore (and Telegram backup).
 //
-//   GET  /api/backup   -> the whole data set as JSON (a download). Allowed with the owner's session
-//                         OR with the header "Authorization: Bearer <BACKUP_TOKEN>" (used by the
-//                         nightly GitHub Action; this token can only READ the backup).
+//   GET  /api/backup   -> the whole data set as JSON (a download, session only).
 //   POST /api/restore  { confirm: true, backup: {...} }  -> REPLACES all data (session only).
 //
 // Backup file format (version 1):
@@ -11,25 +9,9 @@
 
 import * as db from "./db.js";
 import { json, fail, readJson } from "./http.js";
-import { sha256Hex, safeEqual } from "./auth.js";
 
 const FORMAT = "ledger-backup";
 const VERSION = 1;
-
-// True when the request carries the correct backup token (BACKUP_TOKEN secret in Cloudflare).
-export async function hasBackupToken(request, env) {
-  if (!backupTokenConfigured(env)) return false;
-  const header = request.headers.get("authorization") || "";
-  const m = header.match(/^Bearer\s+(.+)$/);
-  if (!m) return false;
-  // Surrounding spaces/newlines (a common copy-paste slip) are ignored on both sides.
-  return safeEqual(await sha256Hex(m[1].trim()), await sha256Hex(String(env.BACKUP_TOKEN).trim()));
-}
-
-// True when a BACKUP_TOKEN secret of a sane length exists (shown on /api/health; never the value).
-export function backupTokenConfigured(env) {
-  return !!env.BACKUP_TOKEN && String(env.BACKUP_TOKEN).trim().length >= 20;
-}
 
 export async function buildBackupPayload(env) {
   const tables = await db.exportAll(env.DB);

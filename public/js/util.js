@@ -152,8 +152,33 @@ export function parseHomeShortcuts(raw) {
   return out;
 }
 
+let lastSubnavGroup = null;
+let lastSubnavIndex = -1;
+
+export function resetSubnavState() {
+  lastSubnavGroup = null;
+  lastSubnavIndex = -1;
+}
+
 export function renderSubnav(items, activeKey) {
-  return h("nav", { class: "subnav" },
+  const groupKey = items.map(([k]) => k).join("|");
+  const idx = items.findIndex(([k]) => k === activeKey);
+  let sameGroup = false;
+  let dir = "";
+  if (lastSubnavGroup === groupKey && lastSubnavIndex >= 0 && idx >= 0 && lastSubnavIndex !== idx) {
+    sameGroup = true;
+    dir = idx > lastSubnavIndex ? "left" : "right";
+  }
+  lastSubnavGroup = groupKey;
+  lastSubnavIndex = idx;
+
+  const view = document.getElementById("view");
+  if (view) {
+    view.classList.remove("tab-slide-left", "tab-slide-right");
+    if (sameGroup && dir) view.classList.add("tab-slide-" + dir);
+  }
+
+  return h("nav", { class: "subnav" + (sameGroup ? " no-anim" : "") },
     items.map(([key, href, label]) =>
       h("a", { class: "subnav-item" + (key === activeKey ? " active" : ""), href }, label)
     )

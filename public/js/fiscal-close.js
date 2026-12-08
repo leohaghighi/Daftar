@@ -58,9 +58,14 @@ function openFiscalScreen(view) {
           class: "subnav-item" + (id === activeTab ? " active" : ""),
           onclick: () => {
             if (activeTab === id) return;
+            const prevIdx = activeTab === "close" ? 0 : 1;
+            const nextIdx = id === "close" ? 0 : 1;
             activeTab = id;
             drawTabs();
             drawBody();
+            contentBox.classList.remove("tab-pane-left", "tab-pane-right");
+            void contentBox.offsetWidth;
+            contentBox.classList.add(nextIdx > prevIdx ? "tab-pane-left" : "tab-pane-right");
           },
         }, label)
       )

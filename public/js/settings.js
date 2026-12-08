@@ -287,15 +287,17 @@ export async function renderSettings(view) {
   );
 
   view.replaceChildren(
-    h("h1", { class: "page-title" }, "تنظیمات"),
-    form,
-    telegramCard(s),
-    window.__daftarLocalMode ? offlineKillSwitchCard(s) : null,
-    window.__daftarLocalMode ? localLockCard(s) : passwordCard(),
-    backupAccountSec,
-    resetCard(),
-    h("div", { style: "margin:14px 0" }, saveButton, msg),
-    h("a", { class: "btn btn-block", href: "#/more" }, "بازگشت")
+    ...[
+      h("h1", { class: "page-title" }, "تنظیمات"),
+      form,
+      telegramCard(s),
+      window.__daftarLocalMode ? offlineKillSwitchCard(s) : null,
+      window.__daftarLocalMode ? localLockCard(s) : passwordCard(),
+      backupAccountSec,
+      resetCard(),
+      h("div", { style: "margin:14px 0" }, saveButton, msg),
+      h("a", { class: "btn btn-block", href: "#/more" }, "بازگشت"),
+    ].filter(Boolean)
   );
 }
 
