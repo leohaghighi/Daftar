@@ -5,7 +5,7 @@
 import { api, getWorkshopImages, clearWorkshopImagesCache } from "./api.js";
 import {
   h, toFaDigits, errorText, toast, setCurrency, setAppDefaults,
-  applyTheme, applyAppTitle, parseHomeShortcuts, parseHomeSections,
+  applyTheme, applyAppTitle, applyHeaderBranding, parseHomeShortcuts, parseHomeSections, confirmModal,
 } from "./util.js";
 
 export async function renderSettings(view) {
@@ -21,6 +21,11 @@ export async function renderSettings(view) {
   const s = { ...res.settings, ...imgs };
 
   const appTitleInput = h("input", { type: "text", value: toFaDigits(s.app_title || "دفتر کل"), autocomplete: "off", placeholder: "دفتر کل" });
+  const homeHeaderModeSelect = h("select", { value: s.home_header_mode || "workshop" },
+    h("option", { value: "workshop" }, "نام کارگاه (پیش‌فرض)"),
+    h("option", { value: "app" }, "نام برنامه"),
+    h("option", { value: "logo" }, "لوگوی کارگاه")
+  );
   const nameInput = h("input", { type: "text", value: toFaDigits(s.workshop_name), autocomplete: "off" });
   const phoneInput = h("input", { type: "text", inputmode: "tel", value: toFaDigits(s.workshop_phone), autocomplete: "off" });
   const addressInput = h("textarea", null, toFaDigits(s.workshop_address));
@@ -190,7 +195,10 @@ export async function renderSettings(view) {
   const defaultsSec = h("details", { class: "card settings-sec" },
     h("summary", null, "⚙️ پیش‌فرض‌های برنامه و ظاهر"),
     h("div", { class: "settings-sec-body" },
-      h("label", null, "نام برنامه (در نوار بالا)"), appTitleInput,
+      h("div", { class: "row" },
+        h("div", null, h("label", null, "نام برنامه (در نوار بالا)"), appTitleInput),
+        h("div", null, h("label", null, "نمایش در نوار بالای خانه"), homeHeaderModeSelect)),
+      h("div", { class: "hint" }, "اگر نام یا لوگوی کارگاه خالی باشد، به صورت خودکار نام برنامه نمایش داده می‌شود."),
       h("label", null, "تم رنگی برنامه"),
       h("div", { class: "theme-grid" }, themeBtns),
       h("label", null, "واحد پول"),
@@ -227,6 +235,7 @@ export async function renderSettings(view) {
     msg.textContent = "لطفاً صبر کنید…";
     const encodedShortcuts = shortcutItems.map((x) => x.id + ":" + (x.on ? "1" : "0")).join(",");
     const payload = {
+      home_header_mode: homeHeaderModeSelect.value,
       app_title: appTitleInput.value.trim() || "دفتر کل",
       workshop_name: nameInput.value,
       workshop_phone: phoneInput.value,
@@ -262,7 +271,7 @@ export async function renderSettings(view) {
     logoDirty = false;
     signatureDirty = false;
     setAppDefaults(r.settings);
-    applyAppTitle(r.settings.app_title);
+    applyHeaderBranding(r.settings, logo);
     msg.textContent = "";
     view.dispatchEvent(new CustomEvent("ledger:clean", { bubbles: true }));
     toast("تنظیمات ذخیره شد");
@@ -274,6 +283,7 @@ export async function renderSettings(view) {
       h("p", { class: "hint" }, "پشتیبان‌گیری دستی، بازیابی فایل و اتصال به ربات تلگرام در صفحهٔ پشتیبان‌گیری انجام می‌شود."),
       h("div", { class: "btn-row" },
         h("a", { class: "btn", href: "#/backup" }, "💾 پشتیبان‌گیری"),
+        h("a", { class: "btn", href: "#/welcome" }, "اجرای مجدد راهنمای راه‌اندازی"),
         (!window.__daftarLocalMode || s.local_lock_enabled === "1") ? h("button", {
           type: "button",
           class: "btn",
@@ -356,7 +366,7 @@ function resetCard() {
   const sure = h("input", { type: "checkbox" });
   const buttons = RESET_MODES.map((m) => {
     const btn = h("button", { type: "button", class: "btn btn-danger btn-block", disabled: true, onclick: async () => {
-      if (!sure.checked || !window.confirm(m.confirm + "\nاین کار قابل برگشت نیست.")) return;
+      if (!sure.checked || !(await confirmModal(m.confirm + "\nاین کار قابل برگشت نیست."))) return;
       buttons.forEach((b) => { b.disabled = true; });
       msg.className = "msg ok";
       msg.textContent = "لطفاً صبر کنید…";

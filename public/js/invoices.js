@@ -4,10 +4,7 @@
 // SALE invoices (finished products, to a customer, stock goes down).
 
 import { api } from "./api.js";
-import {
-  h, toFaDigits, jalaliText, formatNumber, formatMoney, formatAmount, formatQty, formatPercent,
-  parseAmount, parseMoneyInput, parseQty, currencyLabel, errorText, toast, getAppDefaults, renderSubnav,
-  normalizeDigits, debounce, saveRouteState, loadRouteState, createSearchToggle, skeletonList } from "./util.js";
+import { h, toFaDigits, jalaliText, formatNumber, formatMoney, formatAmount, formatQty, formatPercent, parseAmount, parseMoneyInput, parseQty, currencyLabel, errorText, toast, getAppDefaults, renderSubnav, normalizeDigits, debounce, saveRouteState, loadRouteState, createSearchToggle, skeletonList, confirmModal } from "./util.js";
 import { openInvoiceOutput } from "./print.js";
 import { JALALI_MONTHS, isoToJalali, isoToJalaliParts, todayIso } from "./jalali.js";
 import { createDateField } from "./datepicker.js";
@@ -831,8 +828,8 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
       h("button", {
         type: "button",
         class: "btn btn-small",
-        onclick: () => {
-          if (!window.confirm("هشدار: با این دکمه یک کالای جدید برای همیشه به لیست کالاهای برنامه اضافه می‌شود (نه ردیف جدید در فاکتور). آیا می‌خواهید کالای جدید بسازید؟")) return;
+        onclick: async () => {
+          if (!(await confirmModal("هشدار: با این دکمه یک کالای جدید برای همیشه به لیست کالاهای برنامه اضافه می‌شود (نه ردیف جدید در فاکتور). آیا می‌خواهید کالای جدید بسازید؟", { danger: false }))) return;
           openQuickProductModal();
         },
       }, "+ کالای جدید")),
@@ -1018,7 +1015,7 @@ export async function renderInvoiceDetail(view, id) {
       type: "button",
       class: "btn btn-danger btn-block",
       onclick: async () => {
-        const ok = window.confirm(
+        const ok = await confirmModal(
           "این فاکتور باطل شود؟ موجودی انبار به حالت قبل از این فاکتور برمی‌گردد و این کار قابل بازگشت نیست."
         );
         if (!ok) return;
@@ -1087,7 +1084,7 @@ export function renderShippingList(view, initialFilter = "all") {
     type: "button",
     class: "btn btn-primary btn-small",
     onclick: async () => {
-      if (!window.confirm("آیا مطمئن هستید همهٔ فاکتورهای فروش به حالت «ارسال شده» تغییر کنند؟")) return;
+      if (!(await confirmModal("آیا مطمئن هستید همهٔ فاکتورهای فروش به حالت «ارسال شده» تغییر کنند؟"))) return;
       shipAllBtn.disabled = true;
       const res = await api("/api/invoices/ship-all", "POST", {});
       shipAllBtn.disabled = false;

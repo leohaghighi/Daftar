@@ -7,10 +7,7 @@ import { moneyWords } from "./money-hint.js";
 import { isoToJalali, todayIso } from "./jalali.js";
 import { createDateField } from "./datepicker.js";
 import { renderStockList } from "./stock.js";
-import {
-  h, toFaDigits, formatMoney, formatAmount, formatQty, parseMoneyInput, parseQty,
-  currencyLabel, errorText, toast, getAppDefaults,
-} from "./util.js";
+import { h, toFaDigits, formatMoney, formatAmount, formatQty, parseMoneyInput, parseQty, currencyLabel, errorText, toast, getAppDefaults, confirmModal } from "./util.js";
 
 const KIND_LABEL = { raw: "ماده اولیه", finished: "محصول نهایی" };
 const UNIT_SUGGESTIONS = ["عدد", "متر", "کیلوگرم", "گرم", "لیتر", "بسته", "جفت", "رول", "دست"];
@@ -260,7 +257,7 @@ export async function renderProductForm(view, idText, initialVariantId = null) {
     }
     const vObj = allVariants.find((v) => v.id === selectedVariantId);
     const label = toFaDigits(product.name) + (vObj && vObj.name ? " — " + toFaDigits(vObj.name) : "");
-    if (!window.confirm("موجودی روی این مقدار تنظیم شود؟\n" + label + ": " + formatQty(qty) + " " + unit)) return;
+    if (!(await confirmModal("موجودی روی این مقدار تنظیم شود؟\n" + label + ": " + formatQty(qty) + " " + unit))) return;
     adjustBtn.disabled = true;
     stockMsg.className = "msg ok";
     stockMsg.textContent = "لطفاً صبر کنید…";

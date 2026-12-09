@@ -1,11 +1,11 @@
 // public/js/app.js
 // Starts the app: checks login, draws the header/tab bar, and switches screens by URL hash.
 
-import { api, setUnauthorizedHandler, clearWorkshopImagesCache } from "./api.js";
+import { api, setUnauthorizedHandler, clearWorkshopImagesCache, getWorkshopImages } from "./api.js";
 import { iconSpan } from "./icons.js";
 
 import {
-  h, toFaDigits, jalaliText, setAppDefaults, getAppDefaults, formatMoney, parseHomeShortcuts, parseHomeSections, clearAllRouteStates, skeleton, resetSubnavState,
+  h, toFaDigits, jalaliText, setAppDefaults, getAppDefaults, formatMoney, parseHomeShortcuts, parseHomeSections, clearAllRouteStates, skeleton, resetSubnavState, applyHeaderBranding,
 } from "./util.js";
 import { JALALI_MONTHS, isoToJalaliParts, todayIso } from "./jalali.js";
 // Route modules are lazy-loaded via dynamic import() on navigation.
@@ -48,6 +48,18 @@ async function boot() {
       if (settings.ok) setAppDefaults(settings.settings);
     }
     setUnauthorizedHandler(boot);
+    const defs = getAppDefaults();
+    let seenOnboarding = false;
+    try { seenOnboarding = localStorage.getItem("daftar_onboarding_done") === "1"; } catch {}
+    if (defs.onboarding_done !== "1" && !seenOnboarding && !(defs.workshop_name || "").trim()) {
+      const { renderWelcome } = await import("./welcome.js");
+      await renderWelcome(root, () => {
+        drawShell();
+        route();
+        initVersionWatcher();
+      });
+      return;
+    }
     drawShell();
     route();
     initVersionWatcher();
@@ -387,8 +399,7 @@ function drawShell() {
     hidden: true,
     title: "آخرین پشتیبان",
   });
-  const titleText = getAppDefaults().app_title || "دفتر کل";
-  headerTitleEl = h("span", { class: "header-title" }, toFaDigits(titleText));
+  headerTitleEl = h("span", { class: "header-title" }, "");
   headerBreadcrumbsEl = h("nav", { class: "header-breadcrumbs", "aria-label": "مسیر صفحه", hidden: true });
   tabbarEl = tabbar;
   root.replaceChildren(
@@ -396,6 +407,13 @@ function drawShell() {
     view,
     tabbar
   );
+  applyHeaderBranding(getAppDefaults(), window.__daftarWorkshopLogo || "");
+  if ((getAppDefaults().home_header_mode || "workshop") === "logo") {
+    getWorkshopImages().then((imgs) => {
+      window.__daftarWorkshopLogo = imgs.workshop_logo || "";
+      applyHeaderBranding(getAppDefaults(), window.__daftarWorkshopLogo);
+    });
+  }
 }
 
 function setActiveTab(id) {
@@ -463,6 +481,23 @@ function route() {
   window.scrollTo(0, 0);
 
   let m;
+  if (hash === "#/welcome") {
+    loadAndRun(seq, "./welcome.js", (mod) => mod.renderWelcome(root, () => {
+      location.hash = "#/";
+      drawShell();
+      route();
+    }));
+    return;
+  }
+  if (isHome) {
+    applyHeaderBranding(getAppDefaults(), window.__daftarWorkshopLogo || "");
+    if ((getAppDefaults().home_header_mode || "workshop") === "logo" && !window.__daftarWorkshopLogo) {
+      getWorkshopImages().then((imgs) => {
+        window.__daftarWorkshopLogo = imgs.workshop_logo || "";
+        applyHeaderBranding(getAppDefaults(), window.__daftarWorkshopLogo);
+      });
+    }
+  }
   if (hash === "#/products") {
     setActiveTab("stock");
     loadAndRun(seq, "./products.js", (mod) => mod.renderProductList(view));

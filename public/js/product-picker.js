@@ -21,7 +21,7 @@ export function createProductPicker({ choices, initialVariantId = null, onChange
 
   function scrollPickerIntoView() {
     requestAnimationFrame(() => {
-      rowEl.scrollIntoView({ behavior: "smooth", block: "start" });
+      rowEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
   }
 
@@ -57,7 +57,6 @@ export function createProductPicker({ choices, initialVariantId = null, onChange
   });
 
   input.addEventListener("input", () => {
-    scrollPickerIntoView();
     const q = norm(input.value);
     if (!q) {
       show(choices.slice(0, 12));

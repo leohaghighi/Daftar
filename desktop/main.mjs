@@ -79,6 +79,13 @@ async function createWindow() {
     return { action: "allow" };
   });
 
+  win.on("focus", () => {
+    if (win && !win.isDestroyed()) win.webContents.focus();
+  });
+  win.webContents.on("did-finish-load", () => {
+    if (win && !win.isDestroyed()) win.webContents.focus();
+  });
+
   await win.loadURL(serverHandle.url);
 }
 

@@ -2,10 +2,7 @@
 // Sales returns screens: list (with sort & filters), create (with product picker, customer history & void+recreate), detail (void, PDF/PNG).
 
 import { api } from "./api.js";
-import {
-  h, toFaDigits, jalaliText, formatMoney, formatAmount, formatQty, parseMoneyInput, parseQty,
-  currencyLabel, errorText, toast, getAppDefaults, renderSubnav, debounce, normalizeDigits,
-  saveRouteState, loadRouteState, createSearchToggle, skeletonList } from "./util.js";
+import { h, toFaDigits, jalaliText, formatMoney, formatAmount, formatQty, parseMoneyInput, parseQty, currencyLabel, errorText, toast, getAppDefaults, renderSubnav, debounce, normalizeDigits, saveRouteState, loadRouteState, createSearchToggle, skeletonList, confirmModal } from "./util.js";
 import { openReturnOutput } from "./print.js";
 import { JALALI_MONTHS, isoToJalali, isoToJalaliParts, todayIso } from "./jalali.js";
 import { createDateField } from "./datepicker.js";
@@ -690,7 +687,7 @@ export async function renderReturnDetail(view, id) {
       h("button", {
         type: "button", class: "btn btn-block",
         onclick: async () => {
-          if (!confirm("این برگهٔ مرجوعی باطل و با اطلاعات قبلی فرم جدید باز شود؟")) return;
+          if (!(await confirmModal("این برگهٔ مرجوعی باطل و با اطلاعات قبلی فرم جدید باز شود؟"))) return;
           const v = await api("/api/returns/" + ret.id + "/void", "POST", {});
           if (!v.ok) { toast(errorText(v.error)); return; }
           toast("مرجوعی باطل شد؛ فرم جدید باز شد");
@@ -700,7 +697,7 @@ export async function renderReturnDetail(view, id) {
       h("button", {
         type: "button", class: "btn btn-danger btn-block",
         onclick: async () => {
-          if (!confirm("این برگهٔ مرجوعی باطل شود؟ اثر انبار و حساب مشتری برمی‌گردد.")) return;
+          if (!(await confirmModal("این برگهٔ مرجوعی باطل شود؟ اثر انبار و حساب مشتری برمی‌گردد."))) return;
           const v = await api("/api/returns/" + ret.id + "/void", "POST", {});
           if (!v.ok) { toast(errorText(v.error)); return; }
           toast("مرجوعی باطل شد");

@@ -1,110 +1,84 @@
-# Daftar (Ledger)
+<div dir="rtl">
 
-A single-user Persian (RTL) accounting, inventory, and workshop management app—available as an **online Progressive Web App (PWA)** on Cloudflare Workers + D1 and as a **standalone offline Windows desktop app** (`.exe`), with compatible backups across all versions.
+# دفتر (Daftar)
 
-Designed with zero external CDNs, minimal dependencies, and full Jalali calendar support.
+**سیستم جامع حسابداری، انبارداری و مدیریت کارگاه و تولید** — قابل اجرا به‌صورت **وب‌اپلیکیشن آنلاین (PWA)** روی Cloudflare Workers + D1 و همچنین **نسخه آفلاین ویندوز (فایل تک‌اجرایی `.exe`)** و **اندروید** با قابلیت پشتیبان‌گیری ۱۰۰٪ سازگار بین همه نسخه‌ها.
 
----
+[![دانلود آخرین نسخه](https://img.shields.io/badge/%D8%AF%D8%A7%D9%86%D9%84%D9%88%D8%AF_%D8%A2%D8%AE%D8%B1%DB%8C%D9%86_%D9%86%D8%B3%D8%AE%D9%87-GitHub_Releases-1b6ca8?style=for-the-badge&logo=github)](https://github.com/leohaghighi/Daftar/releases/latest)
+[![Download Latest Release](https://img.shields.io/badge/Download_Latest_Release-Windows_%2F_Android_%2F_Deployer-217a52?style=for-the-badge&logo=github)](https://github.com/leohaghighi/Daftar/releases/latest)
 
-## What the App Does
-
-* **Dashboard (Home):** Monthly KPIs (sales, purchases, expenses, profit), configurable quick shortcuts, and last-backup indicator.
-* **Products & Inventory (`#/stock`, `#/products/:id`):**
-  * Raw materials (`raw`) and finished goods (`finished`) with variants.
-  * Stock movements tracked in thousandths (`milli-units`) per variant, multi-item stock increases (`#/stock/increase`), manual adjustments, and bulk sale price updates (`#/bulk-price`) with price history.
-* **Parties & Accounts (`#/parties`, `#/accounts/:id`, `#/payments`):**
-  * Unified customer/supplier directory with opening balances.
-  * Full account ledger, receipts/payments (`in` / `out`), and printable/exportable account statements.
-* **Invoices & Sales Returns (`#/invoices`, `#/returns`):**
-  * Purchase invoices (void-only) and Sale invoices (editable, percent or fixed discount, optional customer balance display, void-only).
-  * Sales returns with `healthy` (restocked) vs. `damaged` (non-restocked) item tracking.
-  * Client-side PDF & PNG export (using `<canvas>` + embedded Vazirmatn font + workshop logo/signature).
-* **Employees & Payroll (`#/employees`, `#/payroll`):**
-  * Daily or monthly contracts, overtime rates, monthly bonuses, production counts, and payroll payment tracking per Jalali month.
-* **Expenses & Reports (`#/expenses`, `#/reports`):**
-  * General workshop expenses and SQL-aggregated monthly/annual financial & production reports.
-* **Backups & Data Management (`#/backup`, `#/data-manage`):**
-  * Full JSON export & restore (100% compatible between the online PWA and offline desktop app), automated Telegram backup scheduling.
+[مشاهده خلاصه انگلیسی (English Summary)](#english-summary)
 
 ---
 
-## Architecture & Key Rules
+## امکانات اصلی برنامه
 
-* **No Build Step & Zero External CDNs:** Plain ES modules on both backend (`src/`) and frontend (`public/`). Fonts (`Vazirmatn`) and icons are bundled locally.
-* **Isolated Database Layer (`src/db.js`):** Every SQL query lives in `src/db.js` using standard SQLite syntax, so the exact same backend runs on Cloudflare D1 and local SQLite (Windows desktop).
-* **Dates & Numbers:**
-  * UI uses **Jalali dates** (`public/js/jalali.js`) and Persian digits; database stores **Gregorian ISO dates** (`YYYY-MM-DD`) and Unix epoch milliseconds.
-  * Money is stored as **integer Toman** (Rial display/input = ×10). Quantities are stored as **integer milli-units** (e.g., `2.5` = `2500`).
-* **Online-First PWA (`public/sw.js`):** Caches only the static app shell (`HTML/CSS/JS/fonts/icons`). `/api/*` requests are **never** cached so accounting data stays live.
-* **Security:** Single-user PBKDF2-SHA256 login, `__Host-session` HttpOnly/Secure/SameSite=Strict cookie, Origin CSRF checks, and IP-based login rate limiting.
+* **داشبورد خانه و شخصی‌سازی ظاهر:** نمایش خلاصه مالی ماه (فروش خالص، هزینه‌ها، سود تقریبی، طلب و بدهی)، دسترسی‌های سریع قابل چیدمان، موارد نیازمند پیگیری، نشانگر آخرین پشتیبان، و امکان نمایش **نام کارگاه**، **لوگوی کارگاه** یا **نام برنامه** در نوار بالای خانه.
+* **راه‌اندازی اولیه سریع (Welcome Wizard):** راهنمای گام‌به‌گام در اولین ورود برای تنظیم مشخصات کارگاه، تنظیمات فاکتور، لوگو و اتصال ربات تلگرام (با امکان رد کردن هر مرحله برای بعد).
+* **کالاها و انبارداری (`#/stock`, `#/products`):**
+  * مدیریت مواد اولیه و محصولات نهایی با تنوع‌های نامحدود (رنگ، سایز و…).
+  * ثبت گردش موجودی با دقت هزارم، افزایش گروهی موجودی، تعدیل انبار و تغییر قیمت گروهی با تاریخچه قیمت.
+* **اشخاص و حساب‌ها (`#/parties`, `#/accounts`, `#/payments`):**
+  * ثبت مشتریان و تأمین‌کنندگان با مانده اول دوره، دریافت و پرداخت‌ها، و خروجی صورت‌حساب (PDF / PNG / چاپ).
+* **فاکتورها و مرجوعی فروش (`#/invoices`, `#/returns`):**
+  * فاکتور خرید و فاکتور فروش (قابل ویرایش، تخفیف درصدی یا مبلغی، مالیات، نمایش اختیاری مانده حساب مشتری روی فاکتور و وضعیت ارسال).
+  * ثبت مرجوعی فروش با تفکیک کالای سالم (برگشت به انبار) و آسیب‌دیده.
+  * تولید خروجی **PDF و تصویر PNG** بدون نیاز به اینترنت و با فونت فارسی، لوگو و امضای کارگاه.
+* **کارکنان و حقوق (`#/employees`):** قراردادهای روزانه و ماهانه، اضافه‌کاری، مزایا، آمار تولید و پرداخت حقوق ماهانه.
+* **هزینه‌ها و گزارش‌ها (`#/expenses`, `#/reports`):** ثبت هزینه‌های عمومی، گزارش‌های ماهانه و سالانه، مقایسه فروش سال‌ها، و گزارش‌گیری از فایل پشتیبان چندساله.
+* **پشتیبان‌گیری و تلگرام (`#/backup`, `#/fiscal-close`):** خروجی و بازیابی کامل JSON، ارسال خودکار فاکتور و بکاپ به ربات تلگرام، و بستن سال مالی.
 
 ---
 
-## Project Structure
+## دانلود و نصب سریع
+
+### ۱. نسخه آفلاین ویندوز (`.exe` قابل حمل)
+1. از بخش **[GitHub Releases](https://github.com/leohaghighi/Daftar/releases/latest)** فایل **`Daftar-Windows-Portable.exe`** را دانلود کنید.
+2. فایل را اجرا کنید — بدون نیاز به کد راه‌اندازی یا اینترنت وارد برنامه می‌شوید (در تنظیمات می‌توانید قفل رمز عبور یا حالت قطع کامل اینترنت را فعال کنید).
+3. اطلاعات شما در مسیر `%APPDATA%\Daftar\daftar.db` ذخیره می‌شود؛ بنابراین با جایگزینی `.exe` جدید، اطلاعاتتان محفوظ می‌ماند.
+
+### ۲. نسخه آنلاین روی Cloudflare (PWA)
+* **روش سریع بدون نیاز به دانش فنی (`Daftar-Deployer.exe`):**
+  1. فایل **`Daftar-Deployer.exe`** را از **[GitHub Releases](https://github.com/leohaghighi/Daftar/releases/latest)** دانلود و اجرا کنید.
+  2. گزینه **Deploy New Panel** را بزنید تا دیتابیس D1 و Worker اختصاصی شما روی Cloudflare ساخته شود و آدرس و کد راه‌اندازی را تحویل بگیرید.
+* **روش خودکار با GitHub Actions (Fork):**
+  1. مخزن را Fork کنید و در **Settings → Environments** محیط `production` را با `CLOUDFLARE_API_TOKEN`، `CLOUDFLARE_ACCOUNT_ID` و `SETUP_CODE` تنظیم کنید.
+  2. از تب **Actions → Deploy to Cloudflare** خروجی بگیرید.
+
+---
+
+## ساختار پروژه
 
 ```text
-├── migrations/              # Numbered SQLite/D1 migrations (0001_schema.sql ...)
-├── public/                  # Static PWA frontend (served by Cloudflare Assets)
-├── src/                     # Shared backend (/api/*) for Cloudflare Worker & Desktop
-├── desktop/                 # Offline Windows Electron wrapper (single portable .exe)
-├── tests/                   # Node.js test suite using an in-memory SQLite D1 shim
-├── .github/workflows/       # Auto-deploy (Cloudflare), Windows .exe build, nightly backup
-└── wrangler.jsonc           # Generic Cloudflare Workers & D1 configuration
+├── migrations/              # اسکریپت‌های دیتابیس SQLite / D1
+├── public/                  # رابط کاربری PWA (HTML / CSS / ES Modules بدون نیاز به Build)
+├── src/                     # بک‌اند مشترک (/api/*) برای Cloudflare Worker و نسخه دسکتاپ
+├── desktop/                 # نسخه آفلاین ویندوز (Electron + SQLite محلی)
+├── mobile/                  # ساختار نسخه اندروید (Capacitor + SQLite)
+├── deployer/                # ابزار ویندوزی ساخت و آپدیت پنل‌های Cloudflare
+└── tests/                   # تست‌های خودکار با SQLite
 ```
 
----
-
-## Automatic Deployment on Cloudflare
-
-This repository includes `.github/workflows/deploy.yml`, which automatically creates/updates your D1 database, runs SQL migrations, and deploys the Worker—with **no personal IDs hardcoded in Git**.
-
-### 1. Fork or Create Your Repository
-Push this repository to your own GitHub account (public or private).
-
-### 2. Get Your Cloudflare Credentials
-1. Log in to the **Cloudflare Dashboard** → **Workers & Pages** and copy your **Account ID** from the right-hand sidebar.
-2. Go to **My Profile** → **API Tokens** → **Create Token**.
-3. Use the **Edit Cloudflare Workers** template, and under **Account Permissions**, add **D1 → Edit**. Create and copy the token.
-
-### 3. Configure GitHub Environments (`production` and optional `development`)
-In your GitHub repository, go to **Settings** → **Environments** → **New environment**:
-
-1. Create an environment named **`production`** (used by the `main` branch):
-   * **Environment secrets:**
-     * `CLOUDFLARE_API_TOKEN`: your Cloudflare API token.
-     * `CLOUDFLARE_ACCOUNT_ID`: your Cloudflare Account ID.
-     * `SETUP_CODE`: a secret code you choose for the first-time `/api/setup` screen.
-   * **Environment variables:**
-     * `WORKER_NAME`: your Worker name (e.g. `daftar`). Defaults to `ledger` if omitted.
-     * `D1_DATABASE_NAME`: your D1 database name (e.g. `daftar-db`). Defaults to `ledger-db` if omitted.
-     * `D1_DATABASE_ID` *(optional)*: leave empty on a fresh install—the workflow creates `D1_DATABASE_NAME` automatically.
-2. *(Optional, for a separate dev database)* Create a second environment named **`development`** (used by the `dev` branch):
-   * Add the same 3 secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `SETUP_CODE`).
-   * Add the 2 variables (`WORKER_NAME`, e.g. `daftar-dev`, and `D1_DATABASE_NAME`, e.g. `daftar-db-dev`).
-   * Pushing to `dev` deploys to a completely separate Worker and database so live data is never touched, and merging `dev` → `main` causes zero conflicts.
-
-### 4. Deploy & First-Time Setup
-1. Open the **Actions** tab → **Deploy to Cloudflare** → **Run workflow** (or push to `main`).
-2. Open your Worker URL (`https://<WORKER_NAME>.<your-subdomain>.workers.dev/`).
-3. Enter your `SETUP_CODE`, choose a username, and set a strong password (at least 8 characters).
-
-### 5. Multi-User Deployment Without Forking (`Daftar-Deployer.exe`)
-If you want to deploy isolated instances (1 Worker + 1 D1 database per user) without forking the repository or using GitHub Secrets:
-1. Download **`Daftar-Deployer.exe`** from GitHub **Releases** (or **Actions → Build Deployer Wizard**).
-2. Double-click `Daftar-Deployer.exe` and choose **Deploy New Panel**.
-3. The wizard opens Cloudflare's API Token page with all required permissions pre-filled—click **Create Token → Copy**, and the wizard auto-detects it from your clipboard, creates the D1 database + Worker from `main`, and prints the live URL and one-time `SETUP_CODE`.
-4. Open the URL and create the username and password directly in the PWA.
-5. Later, run `Daftar-Deployer.exe` and choose **Update an Existing Panel** or **Update ALL Saved Panels** to push new releases without touching user data or passwords.
+</div>
 
 ---
 
-## Offline Windows App (Single Portable `.exe`)
+<a id="english-summary"></a>
 
-The `desktop/` folder wraps the exact same `public/` UI, `src/` backend, and `migrations/` into a 100% offline Windows app powered by local SQLite.
+## English Summary
 
-* **Building via GitHub (no coding tools needed):**
-  1. In GitHub, go to **Actions** → **Build Windows App** → **Run workflow** (select the branch you want to build).
-  2. Once finished, download **`Daftar-Windows-Portable`** from the workflow run's **Artifacts** (or from **Releases** when pushing a `v*` tag).
-* **First-time local launch:** Double-click `Daftar-Windows-Portable.exe`—it opens straight into the app with no setup code or login required. You can optionally enable a password lock anytime under **Settings**.
-* **Where your data lives:** Your local database is saved in `%APPDATA%\Daftar\daftar.db` (outside the `.exe`), so replacing the `.exe` with a newer version never overwrites your accounting data.
-* **Moving data between PWA and Windows:** Use **Backup → Export JSON** and **Restore JSON** inside the app.
+**Daftar** is a lightweight, zero-build-step accounting, inventory, and workshop management app available as an **online PWA** (Cloudflare Workers + D1) and **offline Windows (`.exe`) / Android** apps with 100% compatible JSON backups.
+
+[![Download Latest Release](https://img.shields.io/badge/Download_Latest_Release-GitHub_Releases-1b6ca8?style=for-the-badge&logo=github)](https://github.com/leohaghighi/Daftar/releases/latest)
+
+### Key Features
+- **Dashboard & Branding:** Monthly KPIs (net sales, expenses, estimated profit, receivables/payables), customizable quick shortcuts, and configurable top-bar branding (Workshop Name, Workshop Logo, or App Name).
+- **First-Time Setup Wizard:** Guided onboarding for workshop details, invoice defaults, and Telegram bot setup (each step can be skipped).
+- **Inventory & Products:** Raw materials and finished goods with variants, milli-unit precision stock tracking, bulk stock increases, adjustments, and bulk price updates.
+- **Parties, Invoices & Returns:** Customer/supplier ledgers, sale & purchase invoices, sales returns (healthy vs. damaged), and client-side PDF/PNG export.
+- **Employees, Expenses & Reports:** Daily/monthly payroll, overtime, production tracking, general expenses, and multi-year sales/financial reports.
+- **Backups & Telegram:** Full JSON export/restore across web and desktop, scheduled Telegram backups, and fiscal year closing.
+
+### Quick Start
+- **Windows Offline App:** Download `Daftar-Windows-Portable.exe` from [GitHub Releases](https://github.com/leohaghighi/Daftar/releases/latest) and run it directly. Data is stored safely in `%APPDATA%\Daftar\daftar.db`.
+- **Cloudflare PWA:** Download `Daftar-Deployer.exe` from [Releases](https://github.com/leohaghighi/Daftar/releases/latest) for one-click panel deployment, or fork the repo and configure `.github/workflows/deploy.yml` with your Cloudflare Secrets.

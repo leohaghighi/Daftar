@@ -97,6 +97,25 @@ export function applyAppTitle(title) {
   }
 }
 
+export function applyHeaderBranding(settings, workshopLogo = "") {
+  if (typeof document === "undefined") return;
+  const s = settings || appDefaults;
+  const mode = s.home_header_mode || "workshop";
+  const wName = (s.workshop_name || "").trim();
+  const appTitle = (s.app_title || "").trim() || "دفتر کل";
+  const el = document.querySelector(".header-title");
+  if (mode === "logo" && workshopLogo) {
+    document.title = wName || appTitle;
+    if (el) {
+      el.replaceChildren(h("img", { class: "header-logo", src: workshopLogo, alt: wName || appTitle }));
+    }
+    return;
+  }
+  const textTitle = (mode === "workshop" || mode === "logo") && wName ? toFaDigits(wName) : toFaDigits(appTitle);
+  document.title = textTitle;
+  if (el) el.textContent = textTitle;
+}
+
 export const HOME_SHORTCUTS_CATALOG = [
   { id: "purchase", href: "#/invoices/new/purchase", icon: "🛒", label: "ثبت فاکتور خرید" },
   { id: "returns", href: "#/returns", icon: "↩️", label: "مرجوعی فروش" },
@@ -195,6 +214,9 @@ const appDefaults = {
   default_vat_percent: 0,
   theme: "ocean",
   app_title: "دفتر کل",
+  workshop_name: "",
+  home_header_mode: "workshop",
+  onboarding_done: "0",
   home_shortcuts: "",
   last_backup_at: "",
   show_header_backup: true,
@@ -222,6 +244,9 @@ export function setAppDefaults(s) {
     appDefaults.theme = THEME_META_COLOR[s.theme] ? s.theme : "ocean";
     applyTheme(appDefaults.theme);
   }
+  if (typeof s.workshop_name === "string") appDefaults.workshop_name = s.workshop_name.trim();
+  if (["workshop", "app", "logo"].includes(s.home_header_mode)) appDefaults.home_header_mode = s.home_header_mode;
+  if (s.onboarding_done !== undefined) appDefaults.onboarding_done = s.onboarding_done === "1" ? "1" : "0";
   if (s.app_title !== undefined) {
     if (typeof s.app_title === "string" && s.app_title.trim()) {
       appDefaults.app_title = s.app_title.trim();
@@ -516,4 +541,39 @@ export function skeletonList(count = 5) {
     );
   }
   return items;
+}
+
+export function confirmModal(message, opts = {}) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      document.removeEventListener("keydown", onKey);
+      backdrop.remove();
+      resolve(val);
+    };
+    const onKey = (e) => { if (e.key === "Escape") finish(false); };
+    const backdrop = h("div", { class: "modal-backdrop" });
+    backdrop.addEventListener("click", (e) => { if (e.target === backdrop) finish(false); });
+    const confirmBtn = h("button", {
+      type: "button",
+      class: "btn " + (opts.danger === false ? "btn-primary" : "btn-danger"),
+      onclick: () => finish(true),
+    }, opts.confirmText || "تأیید");
+    const cancelBtn = h("button", {
+      type: "button",
+      class: "btn",
+      onclick: () => finish(false),
+    }, opts.cancelText || "انصراف");
+    backdrop.append(
+      h("div", { class: "modal-sheet", role: "dialog", "aria-modal": "true" },
+        h("p", { style: "margin:0 0 14px;white-space:pre-line;line-height:1.7" }, message),
+        h("div", { class: "btn-row" }, cancelBtn, confirmBtn)
+      )
+    );
+    document.addEventListener("keydown", onKey);
+    document.body.append(backdrop);
+    confirmBtn.focus();
+  });
 }

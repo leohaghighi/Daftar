@@ -3,7 +3,7 @@
 // toggle the home header backup badge, and safely restore from a file or the last 5 Telegram backups.
 
 import { api } from "./api.js";
-import { h, toFaDigits, formatNumber, errorText, toast, setAppDefaults } from "./util.js";
+import { h, toFaDigits, formatNumber, errorText, toast, setAppDefaults, confirmModal } from "./util.js";
 import { isoToJalali } from "./jalali.js";
 
 const LABELS = {
@@ -343,7 +343,7 @@ export async function renderBackup(view) {
   async function doTelegramRestore() {
     if (!selectedTgBackup || !tgConfirmBox.checked) return;
     const whenText = formatTehranDateTime(selectedTgBackup.sent_at);
-    if (!window.confirm("آیا مطمئن هستید؟ همهٔ اطلاعات فعلی با پشتیبان «" + whenText + "» جایگزین می‌شود و قابل برگشت نیست.")) {
+    if (!(await confirmModal("آیا مطمئن هستید؟ همهٔ اطلاعات فعلی با پشتیبان «" + whenText + "» جایگزین می‌شود و قابل برگشت نیست."))) {
       return;
     }
     tgRestoreBtn.disabled = true;

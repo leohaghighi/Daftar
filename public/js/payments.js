@@ -4,9 +4,7 @@
 // detail with "void" (#/payments/ID).
 
 import { api } from "./api.js";
-import {
-  h, toFaDigits, jalaliText, formatMoney, formatAmount, parseMoneyInput, currencyLabel, balanceText,
-  errorText, toast, renderSubnav, getAppDefaults , skeletonList } from "./util.js";
+import { h, toFaDigits, jalaliText, formatMoney, formatAmount, parseMoneyInput, currencyLabel, balanceText, errorText, toast, renderSubnav, getAppDefaults, skeletonList, confirmModal } from "./util.js";
 import { todayIso } from "./jalali.js";
 import { createDateField } from "./datepicker.js";
 import { METHOD_LABEL, invoiceRefText } from "./account-text.js";
@@ -276,7 +274,7 @@ export async function renderPaymentDetail(view, id) {
     const voidButton = h("button", {
       type: "button", class: "btn btn-danger btn-block",
       onclick: async () => {
-        if (!window.confirm("این مورد باطل شود؟ مانده‌حساب شخص دوباره حساب می‌شود و این کار قابل بازگشت نیست.")) return;
+        if (!(await confirmModal("این مورد باطل شود؟ مانده‌حساب شخص دوباره حساب می‌شود و این کار قابل بازگشت نیست."))) return;
         voidButton.disabled = true;
         const r = await api("/api/payments/" + y.id + "/void", "POST", {});
         if (!r.ok) {

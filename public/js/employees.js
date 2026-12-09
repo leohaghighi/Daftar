@@ -6,9 +6,7 @@ import { createDateField } from "./datepicker.js";
 import { moneyWords } from "./money-hint.js";
 import { METHOD_LABEL } from "./account-text.js";
 import { JALALI_MONTHS, isoToJalali, isoToJalaliParts, todayIso } from "./jalali.js";
-import {
-  h, toFaDigits, formatMoney, formatAmount, formatQty, parseMoneyInput, parseQty,
-  currencyLabel, errorText, toast, getAppDefaults, skeletonList } from "./util.js";
+import { h, toFaDigits, formatMoney, formatAmount, formatQty, parseMoneyInput, parseQty, currencyLabel, errorText, toast, getAppDefaults, skeletonList, confirmModal } from "./util.js";
 
 const CONTRACT_LABEL = { daily: "روزانه", monthly: "ماهانه ثابت" };
 
@@ -552,7 +550,7 @@ export async function renderEmployeePay(view, employeeId, year, month) {
               : h("button", {
                   type: "button", class: "btn btn-danger btn-small",
                   onclick: async () => {
-                    if (!confirm("این پرداخت باطل شود؟")) return;
+                    if (!(await confirmModal("این پرداخت باطل شود؟"))) return;
                     const v = await api("/api/payroll/payments/" + p.id + "/void", "POST", {});
                     if (!v.ok) { toast(errorText(v.error)); return; }
                     view.dispatchEvent(new CustomEvent("ledger:clean", { bubbles: true }));

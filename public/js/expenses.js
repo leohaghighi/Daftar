@@ -2,9 +2,7 @@
 // General workshop expenses: list, new expense form, and detail (void-only).
 
 import { api } from "./api.js";
-import {
-  h, toFaDigits, jalaliText, formatMoney, parseMoneyInput, currencyLabel,
-  errorText, toast, getAppDefaults, skeletonList } from "./util.js";
+import { h, toFaDigits, jalaliText, formatMoney, parseMoneyInput, currencyLabel, errorText, toast, getAppDefaults, skeletonList, confirmModal } from "./util.js";
 import { JALALI_MONTHS, isoToJalali, isoToJalaliParts, todayIso } from "./jalali.js";
 import { createDateField } from "./datepicker.js";
 import { moneyWords } from "./money-hint.js";
@@ -283,7 +281,7 @@ export async function renderExpenseDetail(view, id) {
     type: "button",
     class: "btn btn-danger btn-block",
     onclick: async () => {
-      if (!confirm("این هزینه باطل شود؟")) return;
+      if (!(await confirmModal("این هزینه باطل شود؟"))) return;
       voidBtn.disabled = true;
       const r = await api("/api/expenses/" + id + "/void", "POST", {});
       if (!r.ok) {

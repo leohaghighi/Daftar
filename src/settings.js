@@ -28,11 +28,13 @@ const CURRENCIES = ["toman", "rial"];
 const BOOL_KEYS = {
   default_show_balance: "1",
   default_return_credit_damaged: "1",
+  onboarding_done: "0",
 };
 const METHODS = ["cash", "card", "other"];
 const PAPER_SIZES = ["a4", "a5"];
 const OUTPUT_FORMATS = ["pdf", "png"];
 const THEMES = ["warm", "ocean", "forest", "slate", "plum"];
+const HOME_HEADER_MODES = ["workshop", "app", "logo"];
 
 export function withDefaults(stored) {
   const out = {
@@ -44,6 +46,8 @@ export function withDefaults(stored) {
     default_output_format: "pdf",
     default_vat_percent: "0",
     theme: "ocean",
+    home_header_mode: "workshop",
+    onboarding_done: "0",
     last_backup_at: "",
     telegram_bot_token: "",
     telegram_chat_id: "",
@@ -65,6 +69,8 @@ export function withDefaults(stored) {
   if (!PAPER_SIZES.includes(out.default_paper_size)) out.default_paper_size = "a4";
   if (!OUTPUT_FORMATS.includes(out.default_output_format)) out.default_output_format = "pdf";
   if (!THEMES.includes(out.theme)) out.theme = "ocean";
+  if (!HOME_HEADER_MODES.includes(out.home_header_mode)) out.home_header_mode = "workshop";
+  if (out.onboarding_done !== "1") out.onboarding_done = "0";
   return out;
 }
 
@@ -108,8 +114,12 @@ export async function handleSettings(request, env, url) {
     values[key] = image;
   }
 
-  if (!CURRENCIES.includes(body.currency)) return fail("invalid_setting", 400);
-  values.currency = body.currency;
+  if (body.currency !== undefined) {
+    if (!CURRENCIES.includes(body.currency)) return fail("invalid_setting", 400);
+    values.currency = body.currency;
+  } else if (body.onboarding_done === undefined && body.home_header_mode === undefined) {
+    return fail("invalid_setting", 400);
+  }
 
   for (const [key, def] of Object.entries(BOOL_KEYS)) {
     if (body[key] === undefined) continue;
@@ -139,6 +149,10 @@ export async function handleSettings(request, env, url) {
   if (body.theme !== undefined) {
     if (!THEMES.includes(body.theme)) return fail("invalid_setting", 400);
     values.theme = body.theme;
+  }
+  if (body.home_header_mode !== undefined) {
+    if (!HOME_HEADER_MODES.includes(body.home_header_mode)) return fail("invalid_setting", 400);
+    values.home_header_mode = body.home_header_mode;
   }
 
   await db.setSettings(env.DB, values);
