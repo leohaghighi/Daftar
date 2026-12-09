@@ -4,8 +4,7 @@
 // ("بستانکار").
 
 import { api } from "./api.js";
-import {
-  h, toFaDigits, formatMoney, formatAmount, balanceLabel, errorText, debounce, renderSubnav, saveRouteState, loadRouteState, skeletonList } from "./util.js";
+import { h, toFaDigits, formatMoney, formatAmount, balanceLabel, errorText, debounce, renderSubnav, saveRouteState, loadRouteState, skeletonList, t } from "./util.js";
 import { isoToJalali } from "./jalali.js";
 import { entryDescription, invoiceRefText } from "./account-text.js";
 import { openStatementOutput } from "./print.js";
@@ -23,7 +22,7 @@ export function renderAccountList(view, initialTab = "debtors") {
   const totalsBox = h("div", { class: "totals" });
   let data = null;
 
-  const defs = [["debtors", "بدهکارها (به ما بدهکارند)"], ["creditors", "بستانکارها (ما بدهکاریم)"]];
+  const defs = [["debtors", t("بدهکارها (به ما بدهکارند)")], ["creditors", t("بستانکارها (ما بدهکاریم)")]];
   const switchBtns = defs.map(([key, label]) =>
     h("button", {
       type: "button",
@@ -36,7 +35,7 @@ export function renderAccountList(view, initialTab = "debtors") {
     }, label));
 
   const search = h("input", {
-    type: "search", class: "search", placeholder: "جستجوی نام…", value: state.q,
+    type: "search", class: "search", placeholder: t("جستجوی نام…"), value: state.q,
     oninput: debounce((e) => { state.q = e.target.value.trim(); saveRouteState(stateKey, state); draw(); }, 200),
   });
   const sortSelect = h("select", {
@@ -44,15 +43,15 @@ export function renderAccountList(view, initialTab = "debtors") {
     style: "width:auto;min-width:130px;margin:0",
     onchange: (e) => { state.sort = e.target.value; draw(); },
   },
-    h("option", { value: "amount_desc" }, "بیشترین مبلغ"),
-    h("option", { value: "amount_asc" }, "کمترین مبلغ"),
-    h("option", { value: "recent_desc" }, "جدیدترین"),
-    h("option", { value: "recent_asc" }, "قدیمی‌ترین")
+    h("option", { value: "amount_desc" }, t("بیشترین مبلغ")),
+    h("option", { value: "amount_asc" }, t("کمترین مبلغ")),
+    h("option", { value: "recent_desc" }, t("جدیدترین")),
+    h("option", { value: "recent_asc" }, t("قدیمی‌ترین"))
   );
 
   view.replaceChildren(
-    renderSubnav([["accounts", "#/accounts", "بدهکار و بستانکار"], ["parties", "#/parties", "اشخاص"], ["payments", "#/payments", "دریافت و پرداخت"]], "accounts"),
-    h("h1", { class: "page-title" }, "بدهکاران و بستانکاران"),
+    renderSubnav([["accounts", "#/accounts", t("بدهکار و بستانکار")], ["parties", "#/parties", t("اشخاص")], ["payments", "#/payments", t("دریافت و پرداخت")]], "accounts"),
+    h("h1", { class: "page-title" }, t("بدهکاران و بستانکاران")),
     totalsBox,
     h("div", { class: "seg-switch" }, ...switchBtns),
     h("div", { class: "toolbar" }, search, sortSelect),
@@ -65,8 +64,8 @@ export function renderAccountList(view, initialTab = "debtors") {
     const row = (label, value, cls) =>
       h("div", { class: "tline" + (cls ? " " + cls : "") }, h("span", null, label), h("span", null, value));
     totalsBox.replaceChildren(
-      row("جمع طلب‌های ما (بدهکارها)", formatMoney(data.totals.debtors)),
-      row("جمع بدهی‌های ما (بستانکارها)", formatMoney(data.totals.creditors))
+      row(t("جمع طلب‌های ما (بدهکارها)"), formatMoney(data.totals.debtors)),
+      row(t("جمع بدهی‌های ما (بستانکارها)"), formatMoney(data.totals.creditors))
     );
     const wantDebtor = state.filter === "debtors";
     const q = state.q;
@@ -88,7 +87,7 @@ export function renderAccountList(view, initialTab = "debtors") {
     });
     if (rows.length === 0) {
       listBox.replaceChildren(h("div", { class: "empty" },
-        wantDebtor ? "کسی به شما بدهکار نیست." : "شما به کسی بدهکار نیستید."));
+        wantDebtor ? t("کسی به شما بدهکار نیست.") : t("شما به کسی بدهکار نیستید.")));
       return;
     }
     listBox.replaceChildren(...rows.map((a) =>
@@ -96,7 +95,7 @@ export function renderAccountList(view, initialTab = "debtors") {
         h("div", null,
           h("div", { class: "item-title" },
             toFaDigits(a.name),
-            a.isEmp ? h("span", { class: "badge", style: "margin-right:6px" }, "کارمند (حقوق)") : null),
+            a.isEmp ? h("span", { class: "badge", style: "margin-right:6px" }, t("کارمند (حقوق)")) : null),
           a.phone ? h("div", { class: "item-sub" }, toFaDigits(a.phone)) : null),
         h("div", { class: "item-side" },
           h("span", { class: a.balance > 0 ? "bal-debtor" : "bal-creditor" }, formatMoney(Math.abs(a.balance)))))
@@ -119,22 +118,22 @@ export function renderAccountList(view, initialTab = "debtors") {
 // Account page of one person
 // ---------------------------------------------------------------------------
 export async function renderAccountDetail(view, partyId) {
-  view.replaceChildren(h("div", { class: "empty" }, "در حال بارگذاری…"));
+  view.replaceChildren(h("div", { class: "empty" }, t("در حال بارگذاری…")));
   const [res, settingsRes] = await Promise.all([api("/api/accounts/" + partyId), api("/api/settings")]);
   if (!res.ok) {
     view.replaceChildren(h("div", { class: "empty" }, errorText(res.error)),
-      h("a", { class: "btn btn-block", href: "#/accounts" }, "بازگشت"));
+      h("a", { class: "btn btn-block", href: "#/accounts" }, t("بازگشت")));
     return;
   }
   const party = res.party;
   const settings = settingsRes.ok ? settingsRes.settings : {};
   const bal = res.balance;
 
-  const meaning = bal > 0 ? "این شخص به شما بدهکار است." : bal < 0 ? "شما به این شخص بدهکارید." : "حساب تسویه است.";
+  const meaning = bal > 0 ? t("این شخص به شما بدهکار است.") : bal < 0 ? t("شما به این شخص بدهکارید.") : t("حساب تسویه است.");
   const balanceCard = h("div", { class: "card stock-big" },
-    h("div", { class: "note" }, "مانده حساب"),
+    h("div", { class: "note" }, t("مانده حساب")),
     h("div", { class: "stock-qty-big " + (bal > 0 ? "bal-debtor" : bal < 0 ? "bal-creditor" : "") },
-      bal === 0 ? "۰" : formatMoney(Math.abs(bal))),
+      bal === 0 ? t("۰") : formatMoney(Math.abs(bal))),
     h("div", null, bal === 0 ? "" : h("span", { class: "badge" }, balanceLabel(bal))),
     h("div", { class: "note" }, meaning));
 
@@ -146,9 +145,9 @@ export async function renderAccountDetail(view, partyId) {
   let stmtFilter = "all";
   const stmtBox = h("div");
   const filterBtns = [
-    ["all", "همه"],
-    ["invoices", "فاکتورها"],
-    ["payments", "پرداختی‌ها"],
+    ["all", t("همه")],
+    ["invoices", t("فاکتورها")],
+    ["payments", t("پرداختی‌ها")],
   ].map(([val, label]) =>
     h("button", {
       type: "button",
@@ -169,7 +168,7 @@ export async function renderAccountDetail(view, partyId) {
     });
     if (shown.length === 0) {
       stmtBox.replaceChildren(h("div", { class: "empty" },
-        newestFirst.length === 0 ? "هنوز گردشی ثبت نشده است." : "موردی در این فیلتر وجود ندارد."));
+        newestFirst.length === 0 ? t("هنوز گردشی ثبت نشده است.") : t("موردی در این فیلتر وجود ندارد.")));
       return;
     }
     stmtBox.replaceChildren(h("div", { class: "stmt-list" }, shown.map(renderStatementEntry)));
@@ -180,18 +179,18 @@ export async function renderAccountDetail(view, partyId) {
     h("h1", { class: "page-title" }, toFaDigits(party.name)),
     balanceCard,
     h("div", { class: "btn-row" },
-      h("a", { class: "btn btn-primary", href: newInvoiceHref }, "+ فاکتور جدید"),
-      h("a", { class: "btn btn-primary", href: "#/payments/new/in?party=" + party.id }, "+ ثبت دریافت"),
-      h("a", { class: "btn btn-primary", href: "#/payments/new/out?party=" + party.id }, "+ ثبت پرداخت")),
-    h("h2", { class: "section-title", style: "margin-top:16px" }, "صورت‌حساب"),
+      h("a", { class: "btn btn-primary", href: newInvoiceHref }, t("+ فاکتور جدید")),
+      h("a", { class: "btn btn-primary", href: "#/payments/new/in?party=" + party.id }, t("+ ثبت دریافت")),
+      h("a", { class: "btn btn-primary", href: "#/payments/new/out?party=" + party.id }, t("+ ثبت پرداخت"))),
+    h("h2", { class: "section-title", style: "margin-top:16px" }, t("صورت‌حساب")),
     ...(newestFirst.length > 0 ? [h("div", { class: "seg-switch" }, ...filterBtns)] : []),
     stmtBox,
     h("button", {
       type: "button", class: "btn btn-block",
       onclick: () => openStatementOutput(res, settings),
-    }, "خروجی صورت‌حساب (PDF / تصویر / چاپ)"),
-    h("a", { class: "btn btn-block", href: "#/parties/" + party.id }, "ویرایش"),
-    h("a", { class: "btn btn-block", href: "#/accounts" }, "بازگشت")
+    }, t("خروجی صورت‌حساب (PDF / تصویر / چاپ)")),
+    h("a", { class: "btn btn-block", href: "#/parties/" + party.id }, t("ویرایش")),
+    h("a", { class: "btn btn-block", href: "#/accounts" }, t("بازگشت"))
   );
 
   // Remember this account page if the user navigates into a new/existing invoice, payment, or return.
@@ -207,18 +206,18 @@ export async function renderAccountDetail(view, partyId) {
 
 function renderBalanceBanner(balance) {
   if (balance === 0) {
-    return h("div", { class: "stmt-settled-bar" }, "✓ حساب در این تاریخ تسویه شد");
+    return h("div", { class: "stmt-settled-bar" }, t("✓ حساب در این تاریخ تسویه شد"));
   }
   const isDebtor = balance > 0;
   return h("div", { class: "stmt-bal-bar " + (isDebtor ? "debtor" : "creditor") },
-    h("span", null, isDebtor ? "بدهکاری شخص:" : "بستانکاری شخص:"),
+    h("span", null, isDebtor ? t("بدهکاری شخص:") : t("بستانکاری شخص:")),
     h("span", null, formatMoney(Math.abs(balance)))
   );
 }
 
 function renderStatementEntry(e) {
   const banner = renderBalanceBanner(e.balance);
-  const dateText = e.date ? toFaDigits(isoToJalali(e.date)) : "ابتدای دوره";
+  const dateText = e.date ? toFaDigits(isoToJalali(e.date)) : t("ابتدای دوره");
   const amount = e.debit > 0 ? e.debit : e.credit;
 
   if (e.kind === "invoice") {
@@ -227,15 +226,15 @@ function renderStatementEntry(e) {
     const isPartial = !isPaid && e.paid > 0 && e.paid < e.total;
 
     const badges = [];
-    if (isPaid) badges.push(h("span", { class: "badge paid" }, "پرداخت شده"));
-    else if (isPartial) badges.push(h("span", { class: "badge partial" }, "پرداخت ناقص"));
-    else badges.push(h("span", { class: "badge unpaid" }, "پرداخت نشده"));
+    if (isPaid) badges.push(h("span", { class: "badge paid" }, t("پرداخت شده")));
+    else if (isPartial) badges.push(h("span", { class: "badge partial" }, t("پرداخت ناقص")));
+    else badges.push(h("span", { class: "badge unpaid" }, t("پرداخت نشده")));
 
     if (isSale) {
       badges.push(
         e.shipped
-          ? h("span", { class: "badge shipped" }, "ارسال شده")
-          : h("span", { class: "badge unshipped" }, "ارسال نشده")
+          ? h("span", { class: "badge shipped" }, t("ارسال شده"))
+          : h("span", { class: "badge unshipped" }, t("ارسال نشده"))
       );
     }
 

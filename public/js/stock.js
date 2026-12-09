@@ -3,9 +3,7 @@
 
 import { api } from "./api.js";
 import { renderProductForm } from "./products.js";
-import {
-  h, debounce, toFaDigits, formatQty, formatMoney, parseQty, errorText, toast, renderSubnav,
-  saveRouteState, loadRouteState, skeletonList } from "./util.js";
+import { h, debounce, toFaDigits, formatQty, formatMoney, parseQty, errorText, toast, renderSubnav, saveRouteState, loadRouteState, skeletonList, t } from "./util.js";
 import { todayIso } from "./jalali.js";
 import { createDateField } from "./datepicker.js";
 
@@ -27,10 +25,10 @@ export function renderStockList(view, initialLevel = "all") {
   let rows = [];
 
   const search = h("input", {
-    type: "search", class: "search", placeholder: "جستجوی کالا…", value: state.q,
+    type: "search", class: "search", placeholder: t("جستجوی کالا…"), value: state.q,
     oninput: debounce((e) => { state.q = e.target.value.trim(); saveRouteState(stateKey, state); draw(); }, 200),
   });
-  const chipDefs = [["", "همه"], ["raw", "مواد اولیه"], ["finished", "محصولات نهایی"]];
+  const chipDefs = [["", t("همه")], ["raw", t("مواد اولیه")], ["finished", t("محصولات نهایی")]];
   const chipButtons = chipDefs.map(([kind, label]) =>
     h("button", {
       type: "button", class: "chip" + (kind === state.kind ? " active" : ""),
@@ -48,12 +46,12 @@ export function renderStockList(view, initialLevel = "all") {
   });
 
   view.replaceChildren(
-    renderSubnav([["stock", "#/stock", "کالا و انبار"], ["increase", "#/stock/increase", "موجودی"], ["bulk", "#/products/bulk-price", "تغییر قیمت"]], "stock"),
-    h("h1", { class: "page-title" }, "کالا و انبار"),
+    renderSubnav([["stock", "#/stock", t("کالا و انبار")], ["increase", "#/stock/increase", t("موجودی")], ["bulk", "#/products/bulk-price", t("تغییر قیمت")]], "stock"),
+    h("h1", { class: "page-title" }, t("کالا و انبار")),
     h("div", { class: "toolbar" }, search,
-      h("a", { class: "btn btn-primary btn-small", href: "#/products/new" }, "+ کالای جدید")),
+      h("a", { class: "btn btn-primary btn-small", href: "#/products/new" }, t("+ کالای جدید"))),
     h("div", { class: "chips" }, chipButtons),
-    h("div", { class: "chips" }, ...[["all", "همه موجودی‌ها"], ["low", "ناموجود و منفی (≤ ۰)"], ["neg", "فقط منفی (< ۰)"]].map(([lvl, label], idx, arr) =>
+    h("div", { class: "chips" }, ...[["all", t("همه موجودی‌ها")], ["low", t("ناموجود و منفی (≤ ۰)")], ["neg", t("فقط منفی (< ۰)")]].map(([lvl, label], idx, arr) =>
       h("button", {
         type: "button", class: "chip" + (lvl === state.level ? " active" : ""),
         onclick: (e) => {
@@ -63,7 +61,7 @@ export function renderStockList(view, initialLevel = "all") {
         },
       }, label)
     )),
-    h("label", { class: "check-row" }, archivedBox, "نمایش کالاهای بایگانی‌شده"),
+    h("label", { class: "check-row" }, archivedBox, t("نمایش کالاهای بایگانی‌شده")),
     listBox
   );
 
@@ -79,11 +77,11 @@ export function renderStockList(view, initialLevel = "all") {
       return true;
     });
     if (shown.length === 0) {
-      listBox.replaceChildren(h("div", { class: "empty" }, "کالایی با این مشخصات پیدا نشد."));
+      listBox.replaceChildren(h("div", { class: "empty" }, t("کالایی با این مشخصات پیدا نشد.")));
       return;
     }
     listBox.replaceChildren(...shown.map((r) => {
-      const subParts = [r.kind === "raw" ? "ماده اولیه" : "محصول نهایی"];
+      const subParts = [r.kind === "raw" ? t("ماده اولیه") : t("محصول نهایی")];
       if (r.price > 0) subParts.push(formatMoney(r.price));
       return h("a", {
         class: "item" + (r.active ? "" : " item-off"),
@@ -95,7 +93,7 @@ export function renderStockList(view, initialLevel = "all") {
         h("div", { class: "item-side" },
           h("div", { class: "stock-qty" + (r.qty < 0 ? " neg" : r.qty === 0 ? " zero" : "") },
             formatQty(r.qty) + " " + toFaDigits(r.unit)),
-          !r.active ? h("div", null, h("span", { class: "badge" }, "بایگانی")) : null)
+          !r.active ? h("div", null, h("span", { class: "badge" }, t("بایگانی"))) : null)
       );
     }));
   }
@@ -130,7 +128,7 @@ export function renderStockList(view, initialLevel = "all") {
     }
     rows.sort((a, b) => a.productName.localeCompare(b.productName, "fa") || a.variantName.localeCompare(b.variantName, "fa"));
     if (rows.length === 0) {
-      listBox.replaceChildren(h("div", { class: "empty" }, "هنوز کالایی ثبت نشده است. با دکمه‌ی «کالای جدید» شروع کنید."));
+      listBox.replaceChildren(h("div", { class: "empty" }, t("هنوز کالایی ثبت نشده است. با دکمه‌ی «کالای جدید» شروع کنید.")));
       return;
     }
     draw();
@@ -138,11 +136,11 @@ export function renderStockList(view, initialLevel = "all") {
 }
 
 export async function renderStockIncrease(view) {
-  view.replaceChildren(h("div", { class: "empty" }, "در حال بارگذاری کالاها…"));
+  view.replaceChildren(h("div", { class: "empty" }, t("در حال بارگذاری کالاها…")));
   const [result, stockRes] = await Promise.all([api("/api/products"), api("/api/stock")]);
   if (!result.ok) {
     view.replaceChildren(h("div", { class: "empty" }, errorText(result.error)),
-      h("a", { class: "btn btn-block", href: "#/stock" }, "بازگشت"));
+      h("a", { class: "btn btn-block", href: "#/stock" }, t("بازگشت")));
     return;
   }
   const stockMap = new Map();
@@ -163,17 +161,17 @@ export async function renderStockIncrease(view) {
   }
   if (!variants.length) {
     view.replaceChildren(
-      renderSubnav([["stock", "#/stock", "کالا و انبار"], ["increase", "#/stock/increase", "موجودی"], ["bulk", "#/products/bulk-price", "تغییر قیمت"]], "increase"),
-      h("h1", { class: "page-title" }, "موجودی"),
-      h("div", { class: "empty" }, "ابتدا کالا و تنوع‌های آن را ثبت کنید."),
-      h("a", { class: "btn btn-block", href: "#/stock" }, "بازگشت به کالا و انبار")
+      renderSubnav([["stock", "#/stock", t("کالا و انبار")], ["increase", "#/stock/increase", t("موجودی")], ["bulk", "#/products/bulk-price", t("تغییر قیمت")]], "increase"),
+      h("h1", { class: "page-title" }, t("موجودی")),
+      h("div", { class: "empty" }, t("ابتدا کالا و تنوع‌های آن را ثبت کنید.")),
+      h("a", { class: "btn btn-block", href: "#/stock" }, t("بازگشت به کالا و انبار"))
     );
     return;
   }
 
   let mode = "increase"; // increase | adjust
   const modeContent = h("div");
-  const modeBtns = [["increase", "افزایش موجودی"], ["adjust", "تعدیل موجودی"]].map(([val, label]) =>
+  const modeBtns = [["increase", t("افزایش موجودی")], ["adjust", t("تعدیل موجودی")]].map(([val, label]) =>
     h("button", {
       type: "button",
       class: "seg-switch-btn" + (mode === val ? " active" : ""),
@@ -192,16 +190,16 @@ export async function renderStockIncrease(view) {
     function drawRows() {
       rowBox.replaceChildren(...rows.map((row, index) =>
         h("div", { class: "line-card" },
-          h("label", null, "کالا"),
+          h("label", null, t("کالا")),
           h("select", { value: String(row.variantId), onchange: (e) => { row.variantId = Number(e.target.value); } },
             variants.map((v) => h("option", { value: String(v.id) }, v.name + " — " + toFaDigits(v.unit)))),
           h("div", { class: "row" },
-            h("div", null, h("label", null, "تعداد"), h("input", {
-              type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "۰",
+            h("div", null, h("label", null, t("تعداد")), h("input", {
+              type: "text", inputmode: "decimal", autocomplete: "off", placeholder: t("۰"),
               value: row.qty, oninput: (e) => { row.qty = e.target.value; },
             })),
             h("button", { type: "button", class: "btn btn-danger btn-small", disabled: rows.length === 1,
-              onclick: () => { rows.splice(index, 1); drawRows(); } }, "حذف"))
+              onclick: () => { rows.splice(index, 1); drawRows(); } }, t("حذف")))
         )
       ));
     }
@@ -212,15 +210,15 @@ export async function renderStockIncrease(view) {
     }
     addRow();
     const dateField = createDateField(todayIso());
-    const noteInput = h("input", { type: "text", autocomplete: "off", placeholder: "مثلاً: موجودی اول دوره" });
+    const noteInput = h("input", { type: "text", autocomplete: "off", placeholder: t("مثلاً: موجودی اول دوره") });
     const msg = h("div", { class: "msg bad" });
-    const saveButton = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "ثبت افزایش موجودی");
+    const saveButton = h("button", { type: "submit", class: "btn btn-primary btn-block" }, t("ثبت افزایش موجودی"));
     const form = h("form", { class: "card", autocomplete: "off" },
-      h("p", { class: "note" }, "برای هر قلم مقدار اضافه‌شده را وارد کنید. همه‌ی ردیف‌ها با هم ثبت می‌شوند."),
+      h("p", { class: "note" }, t("برای هر قلم مقدار اضافه‌شده را وارد کنید. همه‌ی ردیف‌ها با هم ثبت می‌شوند.")),
       rowBox,
-      h("button", { type: "button", class: "btn btn-small", onclick: addRow }, "+ افزودن کالا"),
-      h("label", null, "تاریخ"), dateField.el,
-      h("label", null, "توضیحات (اختیاری)"), noteInput,
+      h("button", { type: "button", class: "btn btn-small", onclick: addRow }, t("+ افزودن کالا")),
+      h("label", null, t("تاریخ")), dateField.el,
+      h("label", null, t("توضیحات (اختیاری)")), noteInput,
       saveButton, msg);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -229,15 +227,15 @@ export async function renderStockIncrease(view) {
       for (const row of rows) {
         const qty = parseQty(row.qty);
         if (!Number.isInteger(row.variantId) || Number.isNaN(qty) || qty < 1) {
-          msg.className = "msg bad"; msg.textContent = "برای هر کالا تعداد معتبر و بیشتر از صفر وارد کنید."; return;
+          msg.className = "msg bad"; msg.textContent = t("برای هر کالا تعداد معتبر و بیشتر از صفر وارد کنید."); return;
         }
         if (seen.has(row.variantId)) {
-          msg.className = "msg bad"; msg.textContent = "هر کالا را فقط یک‌بار انتخاب کنید."; return;
+          msg.className = "msg bad"; msg.textContent = t("هر کالا را فقط یک‌بار انتخاب کنید."); return;
         }
         seen.add(row.variantId);
         items.push({ variantId: row.variantId, qtyMilli: qty });
       }
-      saveButton.disabled = true; msg.className = "msg ok"; msg.textContent = "لطفاً صبر کنید…";
+      saveButton.disabled = true; msg.className = "msg ok"; msg.textContent = t("لطفاً صبر کنید…");
       const saved = await api("/api/stock/increase", "POST", { items, date: dateField.getIso(), note: noteInput.value });
       saveButton.disabled = false;
       if (!saved.ok) { msg.className = "msg bad"; msg.textContent = errorText(saved.error); return; }
@@ -257,16 +255,16 @@ export async function renderStockIncrease(view) {
         function updateDiff() {
           const n = parseQty(row.qty);
           if (row.qty.trim() === "" || Number.isNaN(n)) {
-            diffEl.textContent = "موجودی فعلی: " + formatQty(v.currentQtyMilli) + " " + toFaDigits(v.unit);
+            diffEl.textContent = t("موجودی فعلی: ") + formatQty(v.currentQtyMilli) + " " + toFaDigits(v.unit);
             return;
           }
           const d = n - v.currentQtyMilli;
-          diffEl.textContent = "موجودی فعلی: " + formatQty(v.currentQtyMilli) + " · تغییر: " +
-            (d === 0 ? "بدون تغییر" : (d > 0 ? "+" : "−") + formatQty(Math.abs(d)));
+          diffEl.textContent = t("موجودی فعلی: ") + formatQty(v.currentQtyMilli) + t(" · تغییر: ") +
+            (d === 0 ? t("بدون تغییر") : (d > 0 ? "+" : "−") + formatQty(Math.abs(d)));
         }
         updateDiff();
         return h("div", { class: "line-card" },
-          h("label", null, "کالا"),
+          h("label", null, t("کالا")),
           h("select", {
             value: String(row.variantId),
             onchange: (e) => {
@@ -278,13 +276,13 @@ export async function renderStockIncrease(view) {
           }, variants.map((it) => h("option", { value: String(it.id) }, it.name + " — " + toFaDigits(it.unit)))),
           diffEl,
           h("div", { class: "row" },
-            h("div", null, h("label", null, "موجودی واقعی جدید"), h("input", {
-              type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "۰",
+            h("div", null, h("label", null, t("موجودی واقعی جدید")), h("input", {
+              type: "text", inputmode: "decimal", autocomplete: "off", placeholder: t("۰"),
               value: row.qty,
               oninput: (e) => { row.qty = e.target.value; updateDiff(); },
             })),
             h("button", { type: "button", class: "btn btn-danger btn-small", disabled: rows.length === 1,
-              onclick: () => { rows.splice(index, 1); drawRows(); } }, "حذف"))
+              onclick: () => { rows.splice(index, 1); drawRows(); } }, t("حذف")))
         );
       }));
     }
@@ -295,15 +293,15 @@ export async function renderStockIncrease(view) {
     }
     addRow();
     const dateField = createDateField(todayIso());
-    const noteInput = h("input", { type: "text", autocomplete: "off", placeholder: "مثلاً: انبارگردانی" });
+    const noteInput = h("input", { type: "text", autocomplete: "off", placeholder: t("مثلاً: انبارگردانی") });
     const msg = h("div", { class: "msg bad" });
-    const saveButton = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "ثبت تعدیل گروهی موجودی");
+    const saveButton = h("button", { type: "submit", class: "btn btn-primary btn-block" }, t("ثبت تعدیل گروهی موجودی"));
     const form = h("form", { class: "card", autocomplete: "off" },
-      h("p", { class: "note" }, "موجودی واقعی هر کالا را وارد کنید؛ برنامه خودش اختلاف را محاسبه و ثبت می‌کند."),
+      h("p", { class: "note" }, t("موجودی واقعی هر کالا را وارد کنید؛ برنامه خودش اختلاف را محاسبه و ثبت می‌کند.")),
       rowBox,
-      h("button", { type: "button", class: "btn btn-small", onclick: addRow }, "+ افزودن کالا"),
-      h("label", null, "تاریخ"), dateField.el,
-      h("label", null, "توضیحات (اختیاری)"), noteInput,
+      h("button", { type: "button", class: "btn btn-small", onclick: addRow }, t("+ افزودن کالا")),
+      h("label", null, t("تاریخ")), dateField.el,
+      h("label", null, t("توضیحات (اختیاری)")), noteInput,
       saveButton, msg);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -312,15 +310,15 @@ export async function renderStockIncrease(view) {
       for (const row of rows) {
         const qty = parseQty(row.qty);
         if (!Number.isInteger(row.variantId) || Number.isNaN(qty)) {
-          msg.className = "msg bad"; msg.textContent = "برای هر کالا مقدار معتبر وارد کنید."; return;
+          msg.className = "msg bad"; msg.textContent = t("برای هر کالا مقدار معتبر وارد کنید."); return;
         }
         if (seen.has(row.variantId)) {
-          msg.className = "msg bad"; msg.textContent = "هر کالا را فقط یک‌بار انتخاب کنید."; return;
+          msg.className = "msg bad"; msg.textContent = t("هر کالا را فقط یک‌بار انتخاب کنید."); return;
         }
         seen.add(row.variantId);
         items.push({ variantId: row.variantId, newQtyMilli: qty });
       }
-      saveButton.disabled = true; msg.className = "msg ok"; msg.textContent = "لطفاً صبر کنید…";
+      saveButton.disabled = true; msg.className = "msg ok"; msg.textContent = t("لطفاً صبر کنید…");
       const saved = await api("/api/stock/adjust-bulk", "POST", { items, date: dateField.getIso(), note: noteInput.value });
       saveButton.disabled = false;
       if (!saved.ok) { msg.className = "msg bad"; msg.textContent = errorText(saved.error); return; }
@@ -335,11 +333,11 @@ export async function renderStockIncrease(view) {
   drawMode();
 
   view.replaceChildren(
-    renderSubnav([["stock", "#/stock", "کالا و انبار"], ["increase", "#/stock/increase", "موجودی"], ["bulk", "#/products/bulk-price", "تغییر قیمت"]], "increase"),
-    h("h1", { class: "page-title" }, "موجودی"),
+    renderSubnav([["stock", "#/stock", t("کالا و انبار")], ["increase", "#/stock/increase", t("موجودی")], ["bulk", "#/products/bulk-price", t("تغییر قیمت")]], "increase"),
+    h("h1", { class: "page-title" }, t("موجودی")),
     h("div", { class: "seg-switch" }, ...modeBtns),
     modeContent,
-    h("a", { class: "btn btn-block", href: "#/stock" }, "بازگشت به کالا و انبار")
+    h("a", { class: "btn btn-block", href: "#/stock" }, t("بازگشت به کالا و انبار"))
   );
 }
 
@@ -347,12 +345,12 @@ export async function renderStockIncrease(view) {
 // Detail: delegates to unified product + stock detail screen
 // ---------------------------------------------------------------------------
 export async function renderStockDetail(view, variantId) {
-  view.replaceChildren(h("div", { class: "empty" }, "در حال بارگذاری…"));
+  view.replaceChildren(h("div", { class: "empty" }, t("در حال بارگذاری…")));
   const res = await api("/api/stock/" + variantId);
   if (!res.ok) {
     view.replaceChildren(
       h("div", { class: "empty" }, errorText(res.error)),
-      h("a", { class: "btn btn-block", href: "#/stock" }, "بازگشت")
+      h("a", { class: "btn btn-block", href: "#/stock" }, t("بازگشت"))
     );
     return;
   }

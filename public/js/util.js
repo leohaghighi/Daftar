@@ -1,4 +1,6 @@
 import { isoToJalali } from "./jalali.js";
+import { t, getLang, isRtl, setLang, EN_MONTHS } from "./i18n.js";
+export { t, getLang, isRtl, setLang, EN_MONTHS };
 
 // public/js/util.js
 // Small helpers: DOM builder, Persian digits, number/money formatting, messages.
@@ -40,11 +42,14 @@ export function debounce(fn, ms) {
 
 // ---------- Digits ----------
 export function jalaliText(iso) {
+  if (getLang() === "en") return String(iso || "");
   return toFaDigits(isoToJalali(iso));
 }
 
 export function toFaDigits(value) {
-  return String(value === null || value === undefined ? "" : value).replace(/[0-9]/g, (d) =>
+  const s = String(value === null || value === undefined ? "" : value);
+  if (getLang() === "en") return s;
+  return s.replace(/[0-9]/g, (d) =>
     String.fromCharCode(0x06f0 + Number(d))
   );
 }
@@ -56,10 +61,11 @@ export function normalizeDigits(value) {
 }
 
 // ---------- Numbers and money ----------
-const nf = new Intl.NumberFormat("fa-IR");
+const nfFa = new Intl.NumberFormat("fa-IR");
+const nfEn = new Intl.NumberFormat("en-US");
 
 export function formatNumber(n) {
-  return nf.format(n);
+  return (getLang() === "en" ? nfEn : nfFa).format(n);
 }
 
 // Money is ALWAYS stored as integer Toman. The display currency (Toman or Rial) comes from
@@ -88,12 +94,20 @@ export function applyTheme(theme) {
   }
 }
 
+export function getEffectiveAppTitle(title) {
+  const raw = (title !== undefined ? title : appDefaults.app_title || "").trim();
+  if (!raw || (getLang() === "en" && raw === "دفتر کل")) {
+    return getLang() === "en" ? "Daftar" : "دفتر کل";
+  }
+  return toFaDigits(raw);
+}
+
 export function applyAppTitle(title) {
-  const clean = (title || "").trim() || "دفتر کل";
+  const clean = getEffectiveAppTitle(title);
   if (typeof document !== "undefined") {
     document.title = clean;
     const el = document.querySelector(".header-title");
-    if (el) el.textContent = clean;
+    if (el && !el.querySelector("img.header-logo")) el.textContent = clean;
   }
 }
 
@@ -102,7 +116,7 @@ export function applyHeaderBranding(settings, workshopLogo = "") {
   const s = settings || appDefaults;
   const mode = s.home_header_mode || "workshop";
   const wName = (s.workshop_name || "").trim();
-  const appTitle = (s.app_title || "").trim() || "دفتر کل";
+  const appTitle = getEffectiveAppTitle(s.app_title);
   const el = document.querySelector(".header-title");
   if (mode === "logo" && workshopLogo) {
     document.title = wName || appTitle;
@@ -111,7 +125,7 @@ export function applyHeaderBranding(settings, workshopLogo = "") {
     }
     return;
   }
-  const textTitle = (mode === "workshop" || mode === "logo") && wName ? toFaDigits(wName) : toFaDigits(appTitle);
+  const textTitle = (mode === "workshop" || mode === "logo") && wName ? toFaDigits(wName) : appTitle;
   document.title = textTitle;
   if (el) el.textContent = textTitle;
 }
@@ -148,7 +162,7 @@ export function parseHomeSections(raw) {
   for (const s of DEFAULT_HOME_SECTIONS) {
     if (!seen.has(s.id)) out.push(s);
   }
-  return out;
+  return out.map((s) => ({ ...s, label: t(s.label) }));
 }
 
 export function parseHomeShortcuts(raw) {
@@ -168,7 +182,7 @@ export function parseHomeShortcuts(raw) {
   for (const item of HOME_SHORTCUTS_CATALOG) {
     if (!seen.has(item.id)) out.push({ ...item, on: true });
   }
-  return out;
+  return out.map((x) => ({ ...x, label: t(x.label) }));
 }
 
 let lastSubnavGroup = null;
@@ -215,6 +229,7 @@ const appDefaults = {
   theme: "ocean",
   app_title: "دفتر کل",
   workshop_name: "",
+  language: "fa",
   home_header_mode: "workshop",
   onboarding_done: "0",
   home_shortcuts: "",
@@ -244,9 +259,19 @@ export function setAppDefaults(s) {
     appDefaults.theme = THEME_META_COLOR[s.theme] ? s.theme : "ocean";
     applyTheme(appDefaults.theme);
   }
-  if (typeof s.workshop_name === "string") appDefaults.workshop_name = s.workshop_name.trim();
-  if (["workshop", "app", "logo"].includes(s.home_header_mode)) appDefaults.home_header_mode = s.home_header_mode;
-  if (s.onboarding_done !== undefined) appDefaults.onboarding_done = s.onboarding_done === "1" ? "1" : "0";
+  if (s.language === "fa" || s.language === "en") {
+    appDefaults.language = s.language;
+    setLang(s.language);
+  }
+  if (typeof s.workshop_name === "string") {
+    appDefaults.workshop_name = s.workshop_name.trim();
+  }
+  if (["workshop", "app", "logo"].includes(s.home_header_mode)) {
+    appDefaults.home_header_mode = s.home_header_mode;
+  }
+  if (s.onboarding_done !== undefined) {
+    appDefaults.onboarding_done = s.onboarding_done === "1" ? "1" : "0";
+  }
   if (s.app_title !== undefined) {
     if (typeof s.app_title === "string" && s.app_title.trim()) {
       appDefaults.app_title = s.app_title.trim();
@@ -283,7 +308,7 @@ export function getAppDefaults() {
 }
 
 export function currencyLabel() {
-  return currency === "rial" ? "ریال" : "تومان";
+  return t(currency === "rial" ? "ریال" : "تومان");
 }
 
 // Toman amount -> number in the display currency.
@@ -334,17 +359,17 @@ export function parseQty(text) {
 // Balance of a person (Toman, signed): positive = he owes us ("بدهکار"), negative = we owe him
 // ("بستانکار"), zero = settled. Returns e.g. "۱۲۰٬۰۰۰ تومان بدهکار".
 export function balanceLabel(balance) {
-  return balance > 0 ? "بدهکار" : balance < 0 ? "بستانکار" : "تسویه";
+  return t(balance > 0 ? "بدهکار" : balance < 0 ? "بستانکار" : "تسویه");
 }
 
 export function balanceText(balance) {
-  if (balance === 0) return "صفر (تسویه)";
+  if (balance === 0) return t("صفر (تسویه)");
   return formatMoney(Math.abs(balance)) + " " + balanceLabel(balance);
 }
 
 // A percent stored in thousandths (12500 = 12.5%) as text like "۱۲٫۵٪".
 export function formatPercent(milli) {
-  return formatQty(milli) + "٪";
+  return formatQty(milli) + (getLang() === "en" ? "%" : "٪");
 }
 
 export function formatQty(milli) {
@@ -353,7 +378,7 @@ export function formatQty(milli) {
   const whole = Math.trunc(abs / 1000);
   const frac = abs % 1000;
   let out = formatNumber(whole);
-  if (frac !== 0) out += "\u066B" + toFaDigits(String(frac).padStart(3, "0").replace(/0+$/, ""));
+  if (frac !== 0) out += (getLang() === "en" ? "." : "\u066B") + toFaDigits(String(frac).padStart(3, "0").replace(/0+$/, ""));
   return sign + out;
 }
 
@@ -436,7 +461,7 @@ const ERRORS = {
 };
 
 export function errorText(code) {
-  return ERRORS[code] || "خطایی رخ داد. دوباره امتحان کنید.";
+  return t(ERRORS[code] || "خطایی رخ داد. دوباره امتحان کنید.");
 }
 
 export function toast(text) {
@@ -476,7 +501,7 @@ export function clearAllRouteStates() {
   } catch {}
 }
 
-export function createSearchToggle({ value = "", placeholder = "جستجو…", onInput }) {
+export function createSearchToggle({ value = "", placeholder = t("جستجو…"), onInput }) {
   let open = !!(value && value.trim());
   const input = h("input", {
     type: "search",
@@ -489,8 +514,8 @@ export function createSearchToggle({ value = "", placeholder = "جستجو…", 
   const btn = h("button", {
     type: "button",
     class: "icon-btn" + (open ? " active" : ""),
-    "aria-label": "جستجو",
-    title: "جستجو",
+    "aria-label": t("جستجو"),
+    title: t("جستجو"),
     onclick: () => {
       open = !open;
       bar.classList.toggle("open", open);
@@ -543,6 +568,7 @@ export function skeletonList(count = 5) {
   return items;
 }
 
+// In-app async confirmation dialog (avoids native window.confirm focus bugs on Windows Electron).
 export function confirmModal(message, opts = {}) {
   return new Promise((resolve) => {
     let settled = false;
@@ -553,19 +579,23 @@ export function confirmModal(message, opts = {}) {
       backdrop.remove();
       resolve(val);
     };
-    const onKey = (e) => { if (e.key === "Escape") finish(false); };
+    const onKey = (e) => {
+      if (e.key === "Escape") finish(false);
+    };
     const backdrop = h("div", { class: "modal-backdrop" });
-    backdrop.addEventListener("click", (e) => { if (e.target === backdrop) finish(false); });
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) finish(false);
+    });
     const confirmBtn = h("button", {
       type: "button",
       class: "btn " + (opts.danger === false ? "btn-primary" : "btn-danger"),
       onclick: () => finish(true),
-    }, opts.confirmText || "تأیید");
+    }, opts.confirmText || t("تأیید"));
     const cancelBtn = h("button", {
       type: "button",
       class: "btn",
       onclick: () => finish(false),
-    }, opts.cancelText || "انصراف");
+    }, opts.cancelText || t("انصراف"));
     backdrop.append(
       h("div", { class: "modal-sheet", role: "dialog", "aria-modal": "true" },
         h("p", { style: "margin:0 0 14px;white-space:pre-line;line-height:1.7" }, message),

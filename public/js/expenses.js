@@ -2,26 +2,26 @@
 // General workshop expenses: list, new expense form, and detail (void-only).
 
 import { api } from "./api.js";
-import { h, toFaDigits, jalaliText, formatMoney, parseMoneyInput, currencyLabel, errorText, toast, getAppDefaults, skeletonList, confirmModal } from "./util.js";
+import { h, toFaDigits, jalaliText, formatMoney, parseMoneyInput, currencyLabel, errorText, toast, getAppDefaults, skeletonList, t, confirmModal } from "./util.js";
 import { JALALI_MONTHS, isoToJalali, isoToJalaliParts, todayIso } from "./jalali.js";
 import { createDateField } from "./datepicker.js";
 import { moneyWords } from "./money-hint.js";
 
 const CAT_LABELS = {
-  general: "متفرقه",
-  rent: "اجاره",
-  utilities: "آب، برق، گاز و تلفن",
-  shipping: "حمل‌ونقل و پست",
-  packaging: "بسته‌بندی",
-  repairs: "تعمیرات و نگهداری",
-  tools: "ابزارآلات",
-  consumables: "مواد مصرفی",
+  general: t("متفرقه"),
+  rent: t("اجاره"),
+  utilities: t("آب، برق، گاز و تلفن"),
+  shipping: t("حمل‌ونقل و پست"),
+  packaging: t("بسته‌بندی"),
+  repairs: t("تعمیرات و نگهداری"),
+  tools: t("ابزارآلات"),
+  consumables: t("مواد مصرفی"),
 };
 
 const METHOD_LABELS = {
-  cash: "نقد",
-  card: "کارت‌به‌کارت",
-  other: "سایر",
+  cash: t("نقد"),
+  card: t("کارت‌به‌کارت"),
+  other: t("سایر"),
 };
 
 
@@ -37,7 +37,7 @@ export function renderExpenseList(view) {
     value: "",
     onchange: (e) => { filters.category = e.target.value; applyFilters(); },
   },
-    h("option", { value: "" }, "همه دسته‌ها"),
+    h("option", { value: "" }, t("همه دسته‌ها")),
     ...Object.entries(CAT_LABELS).map(([k, v]) => h("option", { value: k }, v))
   );
 
@@ -45,36 +45,36 @@ export function renderExpenseList(view) {
     value: "active",
     onchange: (e) => { filters.status = e.target.value; applyFilters(); },
   },
-    h("option", { value: "active" }, "فقط فعال"),
-    h("option", { value: "all" }, "همه (با باطل‌شده)"),
-    h("option", { value: "void" }, "فقط باطل‌شده")
+    h("option", { value: "active" }, t("فقط فعال")),
+    h("option", { value: "all" }, t("همه (با باطل‌شده)")),
+    h("option", { value: "void" }, t("فقط باطل‌شده"))
   );
 
   const yearSelect = h("select", {
     value: "",
     onchange: (e) => { filters.year = e.target.value; applyFilters(); },
-  }, h("option", { value: "" }, "همه سال‌ها"));
+  }, h("option", { value: "" }, t("همه سال‌ها")));
 
   const monthSelect = h("select", {
     value: "",
     onchange: (e) => { filters.month = e.target.value; applyFilters(); },
   },
-    h("option", { value: "" }, "همه ماه‌ها"),
+    h("option", { value: "" }, t("همه ماه‌ها")),
     ...JALALI_MONTHS.map((name, i) => h("option", { value: String(i + 1) }, name))
   );
 
   view.replaceChildren(
-    h("h1", { class: "page-title" }, "هزینه‌های عمومی"),
+    h("h1", { class: "page-title" }, t("هزینه‌های عمومی")),
     h("div", { class: "toolbar" },
-      h("a", { class: "btn btn-primary btn-block", href: "#/expenses/new" }, "+ ثبت هزینه جدید")),
+      h("a", { class: "btn btn-primary btn-block", href: "#/expenses/new" }, t("+ ثبت هزینه جدید"))),
     totalBox,
     h("div", { class: "card", style: "padding:12px" },
       h("div", { class: "row" },
-        h("div", null, h("label", null, "دسته‌بندی"), catSelect),
-        h("div", null, h("label", null, "وضعیت"), statusSelect)),
+        h("div", null, h("label", null, t("دسته‌بندی")), catSelect),
+        h("div", null, h("label", null, t("وضعیت")), statusSelect)),
       h("div", { class: "row" },
-        h("div", null, h("label", null, "سال"), yearSelect),
-        h("div", null, h("label", null, "ماه"), monthSelect))
+        h("div", null, h("label", null, t("سال")), yearSelect),
+        h("div", null, h("label", null, t("ماه")), monthSelect))
     ),
     listBox
   );
@@ -94,11 +94,11 @@ export function renderExpenseList(view) {
 
     const activeSum = shown.filter((e) => e.status === "active").reduce((s, e) => s + e.amount, 0);
     totalBox.replaceChildren(
-      h("div", { class: "tline" }, h("span", null, "جمع هزینه‌های فیلترشده"), h("span", null, formatMoney(activeSum)))
+      h("div", { class: "tline" }, h("span", null, t("جمع هزینه‌های فیلترشده")), h("span", null, formatMoney(activeSum)))
     );
 
     if (shown.length === 0) {
-      listBox.replaceChildren(h("div", { class: "empty" }, "هزینه‌ای با این مشخصات پیدا نشد."));
+      listBox.replaceChildren(h("div", { class: "empty" }, t("هزینه‌ای با این مشخصات پیدا نشد.")));
       return;
     }
 
@@ -110,7 +110,7 @@ export function renderExpenseList(view) {
             (CAT_LABELS[e.category] || e.category) + " · " + jalaliText(e.expense_date) + " · " + (METHOD_LABELS[e.method] || e.method))),
         h("div", { class: "item-side" },
           h("div", { class: "item-title" }, formatMoney(e.amount)),
-          e.status === "void" ? h("span", { class: "badge void" }, "باطل") : null)
+          e.status === "void" ? h("span", { class: "badge void" }, t("باطل")) : null)
       )
     );
     if (hasMore) {
@@ -121,7 +121,7 @@ export function renderExpenseList(view) {
           style: "margin-top:8px",
           disabled: loadingMore,
           onclick: () => loadExpenses(false),
-        }, loadingMore ? "در حال دریافت…" : "نمایش بیشتر")
+        }, loadingMore ? t("در حال دریافت…") : t("نمایش بیشتر"))
       );
     }
     listBox.replaceChildren(...nodes);
@@ -153,7 +153,7 @@ export function renderExpenseList(view) {
     }
     const prevYear = yearSelect.value;
     yearSelect.replaceChildren(
-      h("option", { value: "" }, "همه سال‌ها"),
+      h("option", { value: "" }, t("همه سال‌ها")),
       ...Array.from(years).sort((a, b) => b - a).map((y) => h("option", { value: String(y) }, toFaDigits(y)))
     );
     yearSelect.value = prevYear;
@@ -165,29 +165,29 @@ export function renderExpenseList(view) {
 
 export function renderExpenseForm(view) {
   const defaults = getAppDefaults();
-  const titleInput = h("input", { type: "text", placeholder: "مثلاً: اجاره کارگاه، هزینه پست، خرید کارتن", autocomplete: "off" });
+  const titleInput = h("input", { type: "text", placeholder: t("مثلاً: اجاره کارگاه، هزینه پست، خرید کارتن"), autocomplete: "off" });
   const catSelect = h("select", { value: "general" },
     ...Object.entries(CAT_LABELS).map(([k, v]) => h("option", { value: k }, v))
   );
-  const amountInput = h("input", { type: "text", inputmode: "numeric", placeholder: "۰", autocomplete: "off" });
+  const amountInput = h("input", { type: "text", inputmode: "numeric", placeholder: t("۰"), autocomplete: "off" });
   const amountHint = moneyWords(amountInput);
   const dateField = createDateField(todayIso());
   const methodSelect = h("select", { value: defaults.default_payment_method || "cash" },
     ...Object.entries(METHOD_LABELS).map(([k, v]) => h("option", { value: k }, v))
   );
-  const noteInput = h("textarea", { placeholder: "توضیحات (اختیاری)…" });
+  const noteInput = h("textarea", { placeholder: t("توضیحات (اختیاری)…") });
   const msg = h("div", { class: "msg bad" });
-  const submitBtn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "ثبت هزینه");
+  const submitBtn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, t("ثبت هزینه"));
 
   const form = h("form", { class: "card", autocomplete: "off" },
-    h("h1", { class: "page-title" }, "ثبت هزینه جدید"),
-    h("label", null, "عنوان هزینه"), titleInput,
-    h("label", null, "دسته‌بندی"), catSelect,
-    h("label", null, "مبلغ (" + currencyLabel() + ")"), amountInput, amountHint,
+    h("h1", { class: "page-title" }, t("ثبت هزینه جدید")),
+    h("label", null, t("عنوان هزینه")), titleInput,
+    h("label", null, t("دسته‌بندی")), catSelect,
+    h("label", null, t("مبلغ (") + currencyLabel() + ")"), amountInput, amountHint,
     h("div", { class: "row" },
-      h("div", null, h("label", null, "تاریخ"), dateField.el),
-      h("div", null, h("label", null, "روش پرداخت"), methodSelect)),
-    h("label", null, "توضیحات"), noteInput,
+      h("div", null, h("label", null, t("تاریخ")), dateField.el),
+      h("div", null, h("label", null, t("روش پرداخت")), methodSelect)),
+    h("label", null, t("توضیحات")), noteInput,
     submitBtn,
     msg
   );
@@ -198,9 +198,9 @@ export function renderExpenseForm(view) {
     const title = titleInput.value.trim();
     const amount = parseMoneyInput(amountInput.value);
     const date = dateField.getIso();
-    if (!title) { msg.textContent = "عنوان هزینه را وارد کنید."; return; }
-    if (Number.isNaN(amount) || amount <= 0) { msg.textContent = "مبلغ معتبر وارد کنید."; return; }
-    if (!date) { msg.textContent = "تاریخ را انتخاب کنید."; return; }
+    if (!title) { msg.textContent = t("عنوان هزینه را وارد کنید."); return; }
+    if (Number.isNaN(amount) || amount <= 0) { msg.textContent = t("مبلغ معتبر وارد کنید."); return; }
+    if (!date) { msg.textContent = t("تاریخ را انتخاب کنید."); return; }
 
     submitBtn.disabled = true;
     const res = await api("/api/expenses", "POST", {
@@ -225,12 +225,12 @@ export function renderExpenseForm(view) {
 }
 
 export async function renderExpenseDetail(view, id) {
-  view.replaceChildren(h("div", { class: "empty" }, "در حال بارگذاری…"));
+  view.replaceChildren(h("div", { class: "empty" }, t("در حال بارگذاری…")));
   const res = await api("/api/expenses/" + id);
   if (!res.ok) {
     view.replaceChildren(
       h("div", { class: "empty" }, errorText(res.error)),
-      h("a", { class: "btn btn-block", href: "#/expenses" }, "بازگشت")
+      h("a", { class: "btn btn-block", href: "#/expenses" }, t("بازگشت"))
     );
     return;
   }
@@ -244,7 +244,7 @@ export async function renderExpenseDetail(view, id) {
     onclick: () => {
       editBox.hidden = !editBox.hidden;
     },
-  }, "ویرایش نام و توضیحات") : null;
+  }, t("ویرایش نام و توضیحات")) : null;
 
   if (!isVoid) {
     const eTitle = h("input", { type: "text", value: toFaDigits(exp.title), autocomplete: "off" });
@@ -252,18 +252,18 @@ export async function renderExpenseDetail(view, id) {
       Object.entries(CAT_LABELS).map(([k, l]) => h("option", { value: k }, l)));
     const eNote = h("textarea", null, toFaDigits(exp.note || ""));
     const eMsg = h("div", { class: "msg bad" });
-    const eSave = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "ذخیره تغییرات");
+    const eSave = h("button", { type: "submit", class: "btn btn-primary btn-block" }, t("ذخیره تغییرات"));
     const eForm = h("form", { class: "card", autocomplete: "off" },
-      h("h2", { class: "section-title" }, "ویرایش اطلاعات هزینه"),
-      h("label", null, "عنوان"), eTitle,
-      h("label", null, "دسته‌بندی"), eCat,
-      h("label", null, "توضیحات"), eNote,
+      h("h2", { class: "section-title" }, t("ویرایش اطلاعات هزینه")),
+      h("label", null, t("عنوان")), eTitle,
+      h("label", null, t("دسته‌بندی")), eCat,
+      h("label", null, t("توضیحات")), eNote,
       eSave, eMsg);
     eForm.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       eSave.disabled = true;
       eMsg.className = "msg ok";
-      eMsg.textContent = "لطفاً صبر کنید…";
+      eMsg.textContent = t("لطفاً صبر کنید…");
       const r = await api("/api/expenses/" + id, "PUT", {
         title: eTitle.value,
         category: eCat.value,
@@ -281,7 +281,7 @@ export async function renderExpenseDetail(view, id) {
     type: "button",
     class: "btn btn-danger btn-block",
     onclick: async () => {
-      if (!(await confirmModal("این هزینه باطل شود؟"))) return;
+      if (!(await confirmModal(t("این هزینه باطل شود؟")))) return;
       voidBtn.disabled = true;
       const r = await api("/api/expenses/" + id + "/void", "POST", {});
       if (!r.ok) {
@@ -292,23 +292,23 @@ export async function renderExpenseDetail(view, id) {
       toast("هزینه باطل شد");
       renderExpenseDetail(view, id);
     },
-  }, "ابطال هزینه") : null;
+  }, t("ابطال هزینه")) : null;
 
   view.replaceChildren(
     h("div", { class: "card" },
       h("h1", { class: "page-title" }, toFaDigits(exp.title)),
-      isVoid ? h("div", { class: "badge void", style: "margin-bottom:10px" }, "باطل‌شده") : null,
+      isVoid ? h("div", { class: "badge void", style: "margin-bottom:10px" }, t("باطل‌شده")) : null,
       h("div", { class: "totals" },
-        h("div", { class: "tline" }, h("span", null, "مبلغ"), h("span", null, formatMoney(exp.amount))),
-        h("div", { class: "tline" }, h("span", null, "دسته‌بندی"), h("span", null, CAT_LABELS[exp.category] || exp.category)),
-        h("div", { class: "tline" }, h("span", null, "تاریخ"), h("span", null, jalaliText(exp.expense_date))),
-        h("div", { class: "tline" }, h("span", null, "روش پرداخت"), h("span", null, METHOD_LABELS[exp.method] || exp.method))
+        h("div", { class: "tline" }, h("span", null, t("مبلغ")), h("span", null, formatMoney(exp.amount))),
+        h("div", { class: "tline" }, h("span", null, t("دسته‌بندی")), h("span", null, CAT_LABELS[exp.category] || exp.category)),
+        h("div", { class: "tline" }, h("span", null, t("تاریخ")), h("span", null, jalaliText(exp.expense_date))),
+        h("div", { class: "tline" }, h("span", null, t("روش پرداخت")), h("span", null, METHOD_LABELS[exp.method] || exp.method))
       ),
       exp.note ? h("p", { class: "note", style: "margin-top:10px" }, toFaDigits(exp.note)) : null
     ),
     editToggleBtn,
     editBox,
     voidBtn,
-    h("a", { class: "btn btn-block", href: "#/expenses" }, "بازگشت به فهرست هزینه‌ها")
+    h("a", { class: "btn btn-block", href: "#/expenses" }, t("بازگشت به فهرست هزینه‌ها"))
   );
 }

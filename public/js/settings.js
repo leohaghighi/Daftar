@@ -5,40 +5,50 @@
 import { api, getWorkshopImages, clearWorkshopImagesCache } from "./api.js";
 import {
   h, toFaDigits, errorText, toast, setCurrency, setAppDefaults,
-  applyTheme, applyAppTitle, applyHeaderBranding, parseHomeShortcuts, parseHomeSections, confirmModal,
+  applyTheme, applyAppTitle, applyHeaderBranding, parseHomeShortcuts, parseHomeSections,
+  t, getLang, setLang, confirmModal,
 } from "./util.js";
 
 export async function renderSettings(view) {
-  view.replaceChildren(h("div", { class: "empty" }, "در حال بارگذاری…"));
+  view.replaceChildren(h("div", { class: "empty" }, t("در حال بارگذاری…")));
   const [res, imgs] = await Promise.all([api("/api/settings"), getWorkshopImages()]);
   if (!res.ok) {
     view.replaceChildren(
       h("div", { class: "empty" }, errorText(res.error)),
-      h("a", { class: "btn btn-block", href: "#/more" }, "بازگشت")
+      h("a", { class: "btn btn-block", href: "#/more" }, t("بازگشت"))
     );
     return;
   }
   const s = { ...res.settings, ...imgs };
 
-  const appTitleInput = h("input", { type: "text", value: toFaDigits(s.app_title || "دفتر کل"), autocomplete: "off", placeholder: "دفتر کل" });
+  const appTitleInput = h("input", { type: "text", value: toFaDigits(s.app_title || t("دفتر کل")), autocomplete: "off", placeholder: t("دفتر کل") });
+  const languageSelect = h("select", {
+    value: s.language || getLang() || "fa",
+    onchange: () => {
+      setLang(languageSelect.value);
+    },
+  },
+    h("option", { value: "fa" }, t("فارسی (راست‌به‌چپ)")),
+    h("option", { value: "en" }, t("English (چپ‌به‌راست)"))
+  );
   const homeHeaderModeSelect = h("select", { value: s.home_header_mode || "workshop" },
-    h("option", { value: "workshop" }, "نام کارگاه (پیش‌فرض)"),
-    h("option", { value: "app" }, "نام برنامه"),
-    h("option", { value: "logo" }, "لوگوی کارگاه")
+    h("option", { value: "workshop" }, t("نام کارگاه (پیش‌فرض)")),
+    h("option", { value: "app" }, t("نام برنامه")),
+    h("option", { value: "logo" }, t("لوگوی کارگاه (فقط تصویر)"))
   );
   const nameInput = h("input", { type: "text", value: toFaDigits(s.workshop_name), autocomplete: "off" });
   const phoneInput = h("input", { type: "text", inputmode: "tel", value: toFaDigits(s.workshop_phone), autocomplete: "off" });
   const addressInput = h("textarea", null, toFaDigits(s.workshop_address));
   const idInput = h("input", { type: "text", value: toFaDigits(s.workshop_id), autocomplete: "off" });
   const footerInput = h("input", { type: "text", value: toFaDigits(s.invoice_footer), autocomplete: "off" });
-  const cardInput = h("input", { type: "text", inputmode: "numeric", value: toFaDigits(s.bank_card), autocomplete: "off", placeholder: "مثلاً ۶۰۳۷-..." });
+  const cardInput = h("input", { type: "text", inputmode: "numeric", value: toFaDigits(s.bank_card), autocomplete: "off", placeholder: t("مثلاً ۶۰۳۷-...") });
   const accountInput = h("input", { type: "text", inputmode: "numeric", value: toFaDigits(s.bank_account), autocomplete: "off" });
-  const shebaInput = h("input", { type: "text", value: toFaDigits(s.bank_sheba), autocomplete: "off", placeholder: "مثلاً IR..." });
+  const shebaInput = h("input", { type: "text", value: toFaDigits(s.bank_sheba), autocomplete: "off", placeholder: t("مثلاً IR...") });
   const ownerInput = h("input", { type: "text", value: toFaDigits(s.bank_owner), autocomplete: "off" });
   const logoInput = h("input", { type: "file", accept: "image/*" });
   const signatureInput = h("input", { type: "file", accept: "image/*" });
-  const logoPreview = h("img", { class: "settings-image-preview", alt: "لوگوی کارگاه", hidden: !s.workshop_logo, ...(s.workshop_logo ? { src: s.workshop_logo } : {}) });
-  const signaturePreview = h("img", { class: "settings-image-preview", alt: "امضای کارگاه", hidden: !s.workshop_signature, ...(s.workshop_signature ? { src: s.workshop_signature } : {}) });
+  const logoPreview = h("img", { class: "settings-image-preview", alt: t("لوگوی کارگاه"), hidden: !s.workshop_logo, ...(s.workshop_logo ? { src: s.workshop_logo } : {}) });
+  const signaturePreview = h("img", { class: "settings-image-preview", alt: t("امضای کارگاه"), hidden: !s.workshop_signature, ...(s.workshop_signature ? { src: s.workshop_signature } : {}) });
   let logo = s.workshop_logo || "";
   let signature = s.workshop_signature || "";
   let logoDirty = false;
@@ -63,29 +73,29 @@ export async function renderSettings(view) {
   bindImage(signatureInput, signaturePreview, (value) => { signature = value; signatureDirty = true; });
 
   const currencySelect = h("select", { value: s.currency },
-    h("option", { value: "toman" }, "تومان"),
-    h("option", { value: "rial" }, "ریال"));
+    h("option", { value: "toman" }, t("تومان")),
+    h("option", { value: "rial" }, t("ریال")));
   const showBalanceDefaultBox = h("input", { type: "checkbox", checked: s.default_show_balance !== "0" });
   const returnCreditDefaultBox = h("input", { type: "checkbox", checked: s.default_return_credit_damaged !== "0" });
   const defaultMethodSelect = h("select", { value: s.default_payment_method || "cash" },
-    h("option", { value: "cash" }, "نقد"),
-    h("option", { value: "card" }, "کارت‌به‌کارت"),
-    h("option", { value: "other" }, "سایر"));
+    h("option", { value: "cash" }, t("نقد")),
+    h("option", { value: "card" }, t("کارت‌به‌کارت")),
+    h("option", { value: "other" }, t("سایر")));
   const defaultPaperSelect = h("select", { value: s.default_paper_size || "a4" },
     h("option", { value: "a4" }, "A4"),
     h("option", { value: "a5" }, "A5"));
   const defaultFormatSelect = h("select", { value: s.default_output_format || "pdf" },
     h("option", { value: "pdf" }, "PDF"),
-    h("option", { value: "png" }, "تصویر (PNG)"));
-  const defaultUnitInput = h("input", { type: "text", value: toFaDigits(s.default_unit || "عدد"), autocomplete: "off" });
+    h("option", { value: "png" }, t("تصویر (PNG)")));
+  const defaultUnitInput = h("input", { type: "text", value: toFaDigits(s.default_unit || t("عدد")), autocomplete: "off" });
 
   let selectedTheme = s.theme || "ocean";
   const THEME_OPTIONS = [
-    ["ocean", "آبی اقیانوسی", "#1d5f8a"],
-    ["warm", "قهوه‌ای کلاسیک", "#8a5a2b"],
-    ["forest", "سبز جنگلی", "#236b4b"],
-    ["slate", "طوسی مدرن", "#3e4c59"],
-    ["plum", "بادمجانی", "#6b3a6e"],
+    ["ocean", t("آبی اقیانوسی"), "#1d5f8a"],
+    ["warm", t("قهوه‌ای کلاسیک"), "#8a5a2b"],
+    ["forest", t("سبز جنگلی"), "#236b4b"],
+    ["slate", t("طوسی مدرن"), "#3e4c59"],
+    ["plum", t("بادمجانی"), "#6b3a6e"],
   ];
   const themeBtns = THEME_OPTIONS.map(([id, label, color]) =>
     h("button", {
@@ -167,57 +177,59 @@ export async function renderSettings(view) {
 
   const defaultVatInput = h("input", { type: "text", inputmode: "numeric", value: toFaDigits(s.default_vat_percent || "0"), autocomplete: "off" });
   const msg = h("div", { class: "msg bad" });
-  const saveButton = h("button", { type: "submit", form: "settings-form", class: "btn btn-primary btn-block" }, "ذخیره تنظیمات");
+  const saveButton = h("button", { type: "submit", form: "settings-form", class: "btn btn-primary btn-block" }, t("ذخیره تنظیمات"));
 
   const workshopSec = h("details", { class: "card settings-sec" },
-    h("summary", null, "🏪 مشخصات کارگاه و فاکتور"),
+    h("summary", null, t("🏪 مشخصات کارگاه و فاکتور")),
     h("div", { class: "settings-sec-body" },
-      h("label", null, "نام کارگاه / فروشنده"), nameInput,
-      h("label", null, "تلفن"), phoneInput,
-      h("label", null, "آدرس"), addressInput,
-      h("label", null, "کد اقتصادی / شناسه ملی (اختیاری)"), idInput,
-      h("label", null, "متن پایین فاکتور (اختیاری)"), footerInput,
-      h("div", { class: "hint" }, "مثلاً: «کالای فروخته‌شده تا ۷ روز قابل تعویض است.»"),
-      h("h2", { class: "section-title" }, "اطلاعات بانکی (در پایین فاکتور فروش)"),
-      h("label", null, "شماره کارت"), cardInput,
-      h("label", null, "شماره حساب"), accountInput,
-      h("label", null, "شماره شبا"), shebaInput,
-      h("label", null, "به نام"), ownerInput,
-      h("h2", { class: "section-title" }, "تصاویر فاکتور فروش"),
-      h("label", null, "لوگوی کارگاه (بالای فاکتور)"), logoInput, logoPreview,
-      h("button", { type: "button", class: "btn btn-small", onclick: () => { logo = ""; logoDirty = true; logoPreview.removeAttribute("src"); logoPreview.hidden = true; logoInput.value = ""; } }, "حذف لوگو"),
-      h("label", null, "تصویر امضای فروشنده"), signatureInput, signaturePreview,
-      h("button", { type: "button", class: "btn btn-small", onclick: () => { signature = ""; signatureDirty = true; signaturePreview.removeAttribute("src"); signaturePreview.hidden = true; signatureInput.value = ""; } }, "حذف امضا"),
-      h("div", { class: "hint" }, "تصویرها هنگام ذخیره کوچک می‌شوند تا حجم فاکتور و تنظیمات سبک بماند.")
+      h("label", null, t("نام کارگاه / فروشنده")), nameInput,
+      h("label", null, t("تلفن")), phoneInput,
+      h("label", null, t("آدرس")), addressInput,
+      h("label", null, t("کد اقتصادی / شناسه ملی (اختیاری)")), idInput,
+      h("label", null, t("متن پایین فاکتور (اختیاری)")), footerInput,
+      h("div", { class: "hint" }, t("مثلاً: «کالای فروخته‌شده تا ۷ روز قابل تعویض است.»")),
+      h("h2", { class: "section-title" }, t("اطلاعات بانکی (در پایین فاکتور فروش)")),
+      h("label", null, t("شماره کارت")), cardInput,
+      h("label", null, t("شماره حساب")), accountInput,
+      h("label", null, t("شماره شبا")), shebaInput,
+      h("label", null, t("به نام")), ownerInput,
+      h("h2", { class: "section-title" }, t("تصاویر فاکتور فروش")),
+      h("label", null, t("لوگوی کارگاه (بالای فاکتور)")), logoInput, logoPreview,
+      h("button", { type: "button", class: "btn btn-small", onclick: () => { logo = ""; logoDirty = true; logoPreview.removeAttribute("src"); logoPreview.hidden = true; logoInput.value = ""; } }, t("حذف لوگو")),
+      h("label", null, t("تصویر امضای فروشنده")), signatureInput, signaturePreview,
+      h("button", { type: "button", class: "btn btn-small", onclick: () => { signature = ""; signatureDirty = true; signaturePreview.removeAttribute("src"); signaturePreview.hidden = true; signatureInput.value = ""; } }, t("حذف امضا")),
+      h("div", { class: "hint" }, t("تصویرها هنگام ذخیره کوچک می‌شوند تا حجم فاکتور و تنظیمات سبک بماند."))
     )
   );
 
   const defaultsSec = h("details", { class: "card settings-sec" },
-    h("summary", null, "⚙️ پیش‌فرض‌های برنامه و ظاهر"),
+    h("summary", null, t("⚙️ پیش‌فرض‌های برنامه و ظاهر")),
     h("div", { class: "settings-sec-body" },
+      h("label", null, t("زبان برنامه")),
+      languageSelect,
       h("div", { class: "row" },
-        h("div", null, h("label", null, "نام برنامه (در نوار بالا)"), appTitleInput),
-        h("div", null, h("label", null, "نمایش در نوار بالای خانه"), homeHeaderModeSelect)),
-      h("div", { class: "hint" }, "اگر نام یا لوگوی کارگاه خالی باشد، به صورت خودکار نام برنامه نمایش داده می‌شود."),
-      h("label", null, "تم رنگی برنامه"),
+        h("div", null, h("label", null, t("نام برنامه (در نوار بالا)")), appTitleInput),
+        h("div", null, h("label", null, t("نمایش در نوار بالای خانه")), homeHeaderModeSelect)),
+      h("div", { class: "hint" }, t("اگر نام یا لوگوی کارگاه خالی باشد، به صورت خودکار نام برنامه نمایش داده می‌شود.")),
+      h("label", null, t("تم رنگی برنامه")),
       h("div", { class: "theme-grid" }, themeBtns),
-      h("label", null, "واحد پول"),
+      h("label", null, t("واحد پول")),
       currencySelect,
       h("div", { class: "hint" },
-        "مبلغ‌ها در برنامه به تومان ذخیره می‌شوند. در حالت «ریال»، مبلغ‌ها ×۱۰ نمایش داده می‌شوند و باید مضرب ۱۰ باشند."),
-      h("label", { class: "check-row" }, showBalanceDefaultBox, "چاپ مانده حساب مشتری روی فاکتور فروش به صورت پیش‌فرض روشن باشد"),
-      h("label", { class: "check-row" }, returnCreditDefaultBox, "در مرجوعی آسیب‌دیده، کسر مبلغ از حساب مشتری به صورت پیش‌فرض روشن باشد"),
+        t("مبلغ‌ها در برنامه به تومان ذخیره می‌شوند. در حالت «ریال»، مبلغ‌ها ×۱۰ نمایش داده می‌شوند و باید مضرب ۱۰ باشند.")),
+      h("label", { class: "check-row" }, showBalanceDefaultBox, t("چاپ مانده حساب مشتری روی فاکتور فروش به صورت پیش‌فرض روشن باشد")),
+      h("label", { class: "check-row" }, returnCreditDefaultBox, t("در مرجوعی آسیب‌دیده، کسر مبلغ از حساب مشتری به صورت پیش‌فرض روشن باشد")),
       h("div", { class: "row" },
-        h("div", null, h("label", null, "روش پرداخت پیش‌فرض"), defaultMethodSelect),
-        h("div", null, h("label", null, "واحد شمارش پیش‌فرض کالا"), defaultUnitInput)),
+        h("div", null, h("label", null, t("روش پرداخت پیش‌فرض")), defaultMethodSelect),
+        h("div", null, h("label", null, t("واحد شمارش پیش‌فرض کالا")), defaultUnitInput)),
       h("div", { class: "row" },
-        h("div", null, h("label", null, "اندازهٔ کاغذ پیش‌فرض"), defaultPaperSelect),
-        h("div", null, h("label", null, "فرمت خروجی پیش‌فرض"), defaultFormatSelect)),
-      h("label", null, "درصد مالیات پیش‌فرض فاکتور (۰ تا ۱۰۰)"),
+        h("div", null, h("label", null, t("اندازهٔ کاغذ پیش‌فرض")), defaultPaperSelect),
+        h("div", null, h("label", null, t("فرمت خروجی پیش‌فرض")), defaultFormatSelect)),
+      h("label", null, t("درصد مالیات پیش‌فرض فاکتور (۰ تا ۱۰۰)")),
       defaultVatInput,
-      h("h2", { class: "section-title" }, "ترتیب ویجت‌های صفحه خانه"),
+      h("h2", { class: "section-title" }, t("ترتیب ویجت‌های صفحه خانه")),
       sectionsBox,
-      h("h2", { class: "section-title" }, "ترتیب و نمایش دسترسی سریع صفحه خانه"),
+      h("h2", { class: "section-title" }, t("ترتیب و نمایش دسترسی سریع صفحه خانه")),
       shortcutsBox
     )
   );
@@ -232,11 +244,12 @@ export async function renderSettings(view) {
     await imageWork;
     saveButton.disabled = true;
     msg.className = "msg ok";
-    msg.textContent = "لطفاً صبر کنید…";
+    msg.textContent = t("لطفاً صبر کنید…");
     const encodedShortcuts = shortcutItems.map((x) => x.id + ":" + (x.on ? "1" : "0")).join(",");
     const payload = {
+      language: languageSelect.value,
       home_header_mode: homeHeaderModeSelect.value,
-      app_title: appTitleInput.value.trim() || "دفتر کل",
+      app_title: appTitleInput.value.trim() || t("دفتر کل"),
       workshop_name: nameInput.value,
       workshop_phone: phoneInput.value,
       workshop_address: addressInput.value,
@@ -270,20 +283,24 @@ export async function renderSettings(view) {
     if (logoDirty || signatureDirty) clearWorkshopImagesCache();
     logoDirty = false;
     signatureDirty = false;
+    const langChanged = (s.language || "fa") !== r.settings.language;
     setAppDefaults(r.settings);
     applyHeaderBranding(r.settings, logo);
     msg.textContent = "";
     view.dispatchEvent(new CustomEvent("ledger:clean", { bubbles: true }));
-    toast("تنظیمات ذخیره شد");
+    toast(t("تنظیمات ذخیره شد"));
+    if (langChanged) {
+      setTimeout(() => location.reload(), 300);
+    }
   });
 
   const backupAccountSec = h("details", { class: "card settings-sec" },
-    h("summary", null, "💾 پشتیبان‌گیری و حساب کاربری"),
+    h("summary", null, t("💾 پشتیبان‌گیری و حساب کاربری")),
     h("div", { class: "settings-sec-body" },
-      h("p", { class: "hint" }, "پشتیبان‌گیری دستی، بازیابی فایل و اتصال به ربات تلگرام در صفحهٔ پشتیبان‌گیری انجام می‌شود."),
+      h("p", { class: "hint" }, t("پشتیبان‌گیری دستی، بازیابی فایل و اتصال به ربات تلگرام در صفحهٔ پشتیبان‌گیری انجام می‌شود.")),
       h("div", { class: "btn-row" },
-        h("a", { class: "btn", href: "#/backup" }, "💾 پشتیبان‌گیری"),
-        h("a", { class: "btn", href: "#/welcome" }, "اجرای مجدد راهنمای راه‌اندازی"),
+        h("a", { class: "btn", href: "#/backup" }, t("💾 پشتیبان‌گیری")),
+        h("a", { class: "btn", href: "#/welcome" }, t("اجرای مجدد راهنمای راه‌اندازی")),
         (!window.__daftarLocalMode || s.local_lock_enabled === "1") ? h("button", {
           type: "button",
           class: "btn",
@@ -291,14 +308,14 @@ export async function renderSettings(view) {
             await api("/api/logout", "POST", {});
             location.reload();
           },
-        }, window.__daftarLocalMode ? "قفل برنامه" : "خروج از حساب") : null
+        }, window.__daftarLocalMode ? t("قفل برنامه") : t("خروج از حساب")) : null
       )
     )
   );
 
   view.replaceChildren(
     ...[
-      h("h1", { class: "page-title" }, "تنظیمات"),
+      h("h1", { class: "page-title" }, t("تنظیمات")),
       form,
       telegramCard(s),
       window.__daftarLocalMode ? offlineKillSwitchCard(s) : null,
@@ -306,7 +323,7 @@ export async function renderSettings(view) {
       backupAccountSec,
       resetCard(),
       h("div", { style: "margin:14px 0" }, saveButton, msg),
-      h("a", { class: "btn btn-block", href: "#/more" }, "بازگشت"),
+      h("a", { class: "btn btn-block", href: "#/more" }, t("بازگشت")),
     ].filter(Boolean)
   );
 }
@@ -349,16 +366,16 @@ function compressImage(file) {
 }
 
 const RESET_MODES = [
-  { mode: "transactions", title: "ریست فاکتورها و حساب‌ها",
-    text: "فاکتورها، پرداخت و دریافت، بدهکاران و بستانکاران (مانده اول دوره) و صورت‌حساب اشخاص پاک می‌شود. " +
-      "خود اشخاص، کالاها، تنظیمات و تعدیل‌های دستی انبار می‌مانند. موجودی انبار ناشی از فاکتورها هم برمی‌گردد.",
-    confirm: "فاکتورها و حساب‌ها پاک شود؟" },
-  { mode: "data", title: "ریست کل اطلاعات (به جز تنظیمات)",
-    text: "اشخاص، کالاها، انبار، فاکتورها و پرداخت‌ها همه پاک می‌شود. فقط تنظیمات می‌ماند.",
-    confirm: "همه‌ی اطلاعات به جز تنظیمات پاک شود؟" },
-  { mode: "all", title: "ریست کامل (اطلاعات و تنظیمات)",
-    text: "همه‌چیز پاک می‌شود، از جمله مشخصات کارگاه، لوگو، امضا و واحد پول. فقط حساب ورود شما می‌ماند.",
-    confirm: "همه‌چیز، حتی تنظیمات، پاک شود؟" },
+  { mode: "transactions", title: t("ریست فاکتورها و حساب‌ها"),
+    text: t("فاکتورها، پرداخت و دریافت، بدهکاران و بستانکاران (مانده اول دوره) و صورت‌حساب اشخاص پاک می‌شود. ") +
+      t("خود اشخاص، کالاها، تنظیمات و تعدیل‌های دستی انبار می‌مانند. موجودی انبار ناشی از فاکتورها هم برمی‌گردد."),
+    confirm: t("فاکتورها و حساب‌ها پاک شود؟") },
+  { mode: "data", title: t("ریست کل اطلاعات (به جز تنظیمات)"),
+    text: t("اشخاص، کالاها، انبار، فاکتورها و پرداخت‌ها همه پاک می‌شود. فقط تنظیمات می‌ماند."),
+    confirm: t("همه‌ی اطلاعات به جز تنظیمات پاک شود؟") },
+  { mode: "all", title: t("ریست کامل (اطلاعات و تنظیمات)"),
+    text: t("همه‌چیز پاک می‌شود، از جمله مشخصات کارگاه، لوگو، امضا و واحد پول. فقط حساب ورود شما می‌ماند."),
+    confirm: t("همه‌چیز، حتی تنظیمات، پاک شود؟") },
 ];
 
 function resetCard() {
@@ -366,10 +383,10 @@ function resetCard() {
   const sure = h("input", { type: "checkbox" });
   const buttons = RESET_MODES.map((m) => {
     const btn = h("button", { type: "button", class: "btn btn-danger btn-block", disabled: true, onclick: async () => {
-      if (!sure.checked || !(await confirmModal(m.confirm + "\nاین کار قابل برگشت نیست."))) return;
+      if (!sure.checked || !(await confirmModal(t(m.confirm) + t("\nاین کار قابل برگشت نیست.")))) return;
       buttons.forEach((b) => { b.disabled = true; });
       msg.className = "msg ok";
-      msg.textContent = "لطفاً صبر کنید…";
+      msg.textContent = t("لطفاً صبر کنید…");
       const r = await api("/api/reset", "POST", { mode: m.mode, confirm: true });
       if (!r.ok) {
         msg.className = "msg bad";
@@ -385,11 +402,11 @@ function resetCard() {
   });
   sure.addEventListener("change", () => { buttons.forEach((b) => { b.disabled = !sure.checked; }); });
   return h("details", { class: "card settings-sec" },
-    h("summary", null, "⚠️ ریست اطلاعات"),
+    h("summary", null, t("⚠️ ریست اطلاعات")),
     h("div", { class: "settings-sec-body" },
-      h("div", { class: "hint" }, "برای پاک کردن اطلاعات آزمایشی. این کار قابل برگشت نیست؛ اگر ممکن است اطلاعات را بخواهید، اول از صفحهٔ «پشتیبان‌گیری» فایل پشتیبان بگیرید."),
+      h("div", { class: "hint" }, t("برای پاک کردن اطلاعات آزمایشی. این کار قابل برگشت نیست؛ اگر ممکن است اطلاعات را بخواهید، اول از صفحهٔ «پشتیبان‌گیری» فایل پشتیبان بگیرید.")),
       ...RESET_MODES.flatMap((m, i) => [h("div", { class: "hint" }, m.title + ": " + m.text), buttons[i]]),
-      h("label", { class: "check-row" }, sure, " مطمئنم و می‌دانم این کار قابل برگشت نیست"),
+      h("label", { class: "check-row" }, sure, t(" مطمئنم و می‌دانم این کار قابل برگشت نیست")),
       msg
     )
   );
@@ -413,21 +430,21 @@ function offlineKillSwitchCard(s) {
         setAppDefaults({ ...getAppDefaults(), offline_kill_switch: s.offline_kill_switch });
         window.dispatchEvent(new CustomEvent("daftar:local-pill-update"));
         renderBody();
-        toast(killOn ? "دسترسی اینترنت برنامه کاملاً قطع شد" : "حالت قطع اینترنت خاموش شد");
+        toast(killOn ? t("دسترسی اینترنت برنامه کاملاً قطع شد") : t("حالت قطع اینترنت خاموش شد"));
       },
-    }, killOn ? "خاموش کردن قطع اینترنت" : "روشن کردن قطع کامل اینترنت");
+    }, killOn ? t("خاموش کردن قطع اینترنت") : t("روشن کردن قطع کامل اینترنت"));
 
     body.replaceChildren(
       h("p", { class: "hint" }, killOn
-        ? "برنامه در حالت کاملاً آفلاین است: هیچ ارتباطی با اینترنت (حتی تلگرام) برقرار نمی‌شود."
-        : "با روشن کردن این گزینه، برنامه به هیچ وجه (حتی برای تلگرام) به اینترنت وصل نمی‌شود."),
+        ? t("برنامه در حالت کاملاً آفلاین است: هیچ ارتباطی با اینترنت (حتی تلگرام) برقرار نمی‌شود.")
+        : t("با روشن کردن این گزینه، برنامه به هیچ وجه (حتی برای تلگرام) به اینترنت وصل نمی‌شود.")),
       btn
     );
   }
 
   renderBody();
   return h("details", { class: "card settings-sec" },
-    h("summary", null, "🔌 حالت کاملاً آفلاین (قطع اینترنت)"),
+    h("summary", null, t("🔌 حالت کاملاً آفلاین (قطع اینترنت)")),
     body
   );
 }
@@ -443,15 +460,15 @@ function localLockCard(s) {
     const repInput = h("input", { type: "password", autocomplete: "new-password" });
 
     const saveBtn = h("button", { type: "submit", class: "btn btn-primary btn-block" },
-      lockOn ? "تغییر رمز قفل" : "فعال‌سازی رمز عبور");
+      lockOn ? t("تغییر رمز قفل") : t("فعال‌سازی رمز عبور"));
 
     const form = h("form", { autocomplete: "off" },
       h("p", { class: "hint" }, lockOn
-        ? "قفل برنامه روشن است. هنگام باز شدن برنامه رمز عبور پرسیده می‌شود."
-        : "قفل برنامه خاموش است و برنامه مستقیم باز می‌شود."),
-      lockOn ? [h("label", null, "رمز عبور فعلی"), curInput] : null,
-      h("label", null, lockOn ? "رمز عبور جدید (حداقل ۴ حرف)" : "رمز عبور (حداقل ۴ حرف)"), newInput,
-      h("label", null, "تکرار رمز عبور"), repInput,
+        ? t("قفل برنامه روشن است. هنگام باز شدن برنامه رمز عبور پرسیده می‌شود.")
+        : t("قفل برنامه خاموش است و برنامه مستقیم باز می‌شود.")),
+      lockOn ? [h("label", null, t("رمز عبور فعلی")), curInput] : null,
+      h("label", null, lockOn ? t("رمز عبور جدید (حداقل ۴ حرف)") : t("رمز عبور (حداقل ۴ حرف)")), newInput,
+      h("label", null, t("تکرار رمز عبور")), repInput,
       saveBtn,
       msg
     );
@@ -460,9 +477,9 @@ function localLockCard(s) {
       e.preventDefault();
       msg.className = "msg bad";
       msg.textContent = "";
-      if (lockOn && !curInput.value) { msg.textContent = "رمز عبور فعلی را وارد کنید."; return; }
-      if (newInput.value.length < 4) { msg.textContent = "رمز عبور باید حداقل ۴ حرف باشد."; return; }
-      if (newInput.value !== repInput.value) { msg.textContent = "تکرار رمز عبور مطابقت ندارد."; return; }
+      if (lockOn && !curInput.value) { msg.textContent = t("رمز عبور فعلی را وارد کنید."); return; }
+      if (newInput.value.length < 4) { msg.textContent = t("رمز عبور باید حداقل ۴ حرف باشد."); return; }
+      if (newInput.value !== repInput.value) { msg.textContent = t("تکرار رمز عبور مطابقت ندارد."); return; }
       saveBtn.disabled = true;
       const r = await api("/api/local-lock", "POST", {
         enabled: true,
@@ -484,7 +501,7 @@ function localLockCard(s) {
       onclick: async () => {
         msg.className = "msg bad";
         msg.textContent = "";
-        if (!curInput.value) { msg.textContent = "برای حذف قفل، رمز عبور فعلی را وارد کنید."; return; }
+        if (!curInput.value) { msg.textContent = t("برای حذف قفل، رمز عبور فعلی را وارد کنید."); return; }
         disableBtn.disabled = true;
         const r = await api("/api/local-lock", "POST", { enabled: false, currentPassword: curInput.value });
         disableBtn.disabled = false;
@@ -494,14 +511,14 @@ function localLockCard(s) {
         renderBody();
         toast("قفل برنامه برداشته شد");
       },
-    }, "حذف رمز عبور (باز شدن بدون رمز)") : null;
+    }, t("حذف رمز عبور (باز شدن بدون رمز)")) : null;
 
     body.replaceChildren(form, disableBtn);
   }
 
   renderBody();
   return h("details", { class: "card settings-sec" },
-    h("summary", null, "🔒 قفل برنامه با رمز عبور"),
+    h("summary", null, t("🔒 قفل برنامه با رمز عبور")),
     body
   );
 }
@@ -511,12 +528,12 @@ function passwordCard() {
   const newInput = h("input", { type: "password", autocomplete: "new-password" });
   const repInput = h("input", { type: "password", autocomplete: "new-password" });
   const msg = h("div", { class: "msg bad" });
-  const btn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "تغییر رمز عبور");
+  const btn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, t("تغییر رمز عبور"));
 
   const form = h("form", { autocomplete: "off" },
-    h("label", null, "رمز عبور فعلی"), curInput,
-    h("label", null, "رمز عبور جدید (حداقل ۸ حرف)"), newInput,
-    h("label", null, "تکرار رمز عبور جدید"), repInput,
+    h("label", null, t("رمز عبور فعلی")), curInput,
+    h("label", null, t("رمز عبور جدید (حداقل ۸ حرف)")), newInput,
+    h("label", null, t("تکرار رمز عبور جدید")), repInput,
     btn,
     msg
   );
@@ -525,9 +542,9 @@ function passwordCard() {
     e.preventDefault();
     msg.className = "msg bad";
     msg.textContent = "";
-    if (!curInput.value) { msg.textContent = "رمز عبور فعلی را وارد کنید."; return; }
-    if (newInput.value.length < 8) { msg.textContent = "رمز عبور جدید باید حداقل ۸ حرف باشد."; return; }
-    if (newInput.value !== repInput.value) { msg.textContent = "تکرار رمز عبور جدید مطابقت ندارد."; return; }
+    if (!curInput.value) { msg.textContent = t("رمز عبور فعلی را وارد کنید."); return; }
+    if (newInput.value.length < 8) { msg.textContent = t("رمز عبور جدید باید حداقل ۸ حرف باشد."); return; }
+    if (newInput.value !== repInput.value) { msg.textContent = t("تکرار رمز عبور جدید مطابقت ندارد."); return; }
     btn.disabled = true;
     const r = await api("/api/change-password", "POST", {
       currentPassword: curInput.value,
@@ -542,19 +559,19 @@ function passwordCard() {
     newInput.value = "";
     repInput.value = "";
     msg.className = "msg ok";
-    msg.textContent = "رمز عبور با موفقیت تغییر کرد.";
+    msg.textContent = t("رمز عبور با موفقیت تغییر کرد.");
     toast("رمز عبور تغییر کرد");
   });
 
   return h("details", { class: "card settings-sec" },
-    h("summary", null, "🔒 تغییر رمز عبور"),
+    h("summary", null, t("🔒 تغییر رمز عبور")),
     h("div", { class: "settings-sec-body" }, form)
   );
 }
 
 function telegramCard(s) {
   let telegramConfigured = !!(s.telegram_bot_token && s.telegram_chat_id);
-  const statusSpan = h("span", null, telegramConfigured ? "✅ متصل" : "متصل نشده");
+  const statusSpan = h("span", null, telegramConfigured ? t("✅ متصل") : t("متصل نشده"));
 
   const tokenInput = h("input", {
     type: "password",
@@ -569,9 +586,9 @@ function telegramCard(s) {
     onclick: () => {
       const show = tokenInput.type === "password";
       tokenInput.type = show ? "text" : "password";
-      toggleTokenBtn.textContent = show ? "مخفی" : "نمایش";
+      toggleTokenBtn.textContent = show ? t("مخفی") : t("نمایش");
     },
-  }, "نمایش");
+  }, t("نمایش"));
 
   const chatIdInput = h("input", {
     type: "text",
@@ -579,13 +596,13 @@ function telegramCard(s) {
     inputmode: "numeric",
     autocomplete: "off",
     value: s.telegram_chat_id || "",
-    placeholder: "مثلاً 123456789",
+    placeholder: t("مثلاً 123456789"),
   });
   const detectBtn = h("button", {
     type: "button",
     class: "btn btn-small",
     onclick: detectChatId,
-  }, "دریافت خودکار شناسه چت");
+  }, t("دریافت خودکار شناسه چت"));
 
   const groupChatIdInput = h("input", {
     type: "text",
@@ -593,17 +610,17 @@ function telegramCard(s) {
     inputmode: "numeric",
     autocomplete: "off",
     value: s.telegram_group_chat_id || "",
-    placeholder: "مثلاً -1001234567890 (اختیاری)",
+    placeholder: t("مثلاً -1001234567890 (اختیاری)"),
   });
   const detectGroupBtn = h("button", {
     type: "button",
     class: "btn btn-small",
     onclick: detectGroupChatId,
-  }, "دریافت خودکار شناسه گروه");
+  }, t("دریافت خودکار شناسه گروه"));
 
-  const optPrivate = h("option", { value: "private" }, "فقط چت شخصی");
-  const optGroup = h("option", { value: "group" }, "فقط گروه");
-  const optBoth = h("option", { value: "both" }, "هر دو (چت شخصی و گروه)");
+  const optPrivate = h("option", { value: "private" }, t("فقط چت شخصی"));
+  const optGroup = h("option", { value: "group" }, t("فقط گروه"));
+  const optBoth = h("option", { value: "both" }, t("هر دو (چت شخصی و گروه)"));
   const initialTarget = ["private", "group", "both"].includes(s.telegram_invoice_target) ? s.telegram_invoice_target : "both";
   const targetSelect = h("select", { value: s.telegram_group_chat_id ? initialTarget : "private" },
     optPrivate, optGroup, optBoth
@@ -616,26 +633,26 @@ function telegramCard(s) {
     optBoth.disabled = !hasGroup;
     if (!hasGroup) {
       targetSelect.value = "private";
-      targetHint.textContent = "تا وقتی شناسه گروه وارد نشده، فاکتورها فقط به چت شخصی ارسال می‌شوند.";
+      targetHint.textContent = t("تا وقتی شناسه گروه وارد نشده، فاکتورها فقط به چت شخصی ارسال می‌شوند.");
     } else {
-      targetHint.textContent = "فایل‌های پشتیبان همیشه فقط به چت شخصی ارسال می‌شوند.";
+      targetHint.textContent = t("فایل‌های پشتیبان همیشه فقط به چت شخصی ارسال می‌شوند.");
     }
   }
   groupChatIdInput.addEventListener("input", syncTargetAvailability);
   syncTargetAvailability();
 
   const tgMsg = h("div", { class: "msg bad" });
-  const saveTgBtn = h("button", { type: "button", class: "btn btn-primary", onclick: saveTelegram }, "ذخیره تنظیمات تلگرام");
-  const testTgBtn = h("button", { type: "button", class: "btn", onclick: testTelegram }, "ارسال پیام آزمایشی");
+  const saveTgBtn = h("button", { type: "button", class: "btn btn-primary", onclick: saveTelegram }, t("ذخیره تنظیمات تلگرام"));
+  const testTgBtn = h("button", { type: "button", class: "btn", onclick: testTelegram }, t("ارسال پیام آزمایشی"));
   const disconnectTgBtn = h("button", {
     type: "button",
     class: "btn btn-danger btn-small",
     hidden: !telegramConfigured,
     onclick: disconnectTelegram,
-  }, "قطع اتصال");
+  }, t("قطع اتصال"));
 
   function refreshTgStatus() {
-    statusSpan.textContent = telegramConfigured ? "✅ متصل" : "متصل نشده";
+    statusSpan.textContent = telegramConfigured ? t("✅ متصل") : t("متصل نشده");
     disconnectTgBtn.hidden = !telegramConfigured;
     setAppDefaults({
       telegram_bot_token: telegramConfigured ? tokenInput.value.trim() : "",
@@ -648,12 +665,12 @@ function telegramCard(s) {
     const token = tokenInput.value.trim();
     if (!token) {
       tgMsg.className = "msg bad";
-      tgMsg.textContent = "ابتدا توکن ربات تلگرام را وارد کنید.";
+      tgMsg.textContent = t("ابتدا توکن ربات تلگرام را وارد کنید.");
       return;
     }
     detectBtn.disabled = true;
     tgMsg.className = "msg ok";
-    tgMsg.textContent = "در حال بررسی پیام‌های ربات…";
+    tgMsg.textContent = t("در حال بررسی پیام‌های ربات…");
     const r = await api("/api/telegram/detect-chat", "POST", { bot_token: token });
     detectBtn.disabled = false;
     if (!r.ok) {
@@ -663,19 +680,19 @@ function telegramCard(s) {
     }
     chatIdInput.value = r.chat_id;
     tgMsg.className = "msg ok";
-    tgMsg.textContent = "شناسه چت پیدا شد" + (r.chat_name ? " (" + r.chat_name + ")" : "") + ". حالا «ذخیره تنظیمات تلگرام» را بزنید.";
+    tgMsg.textContent = t("شناسه چت پیدا شد") + (r.chat_name ? " (" + r.chat_name + ")" : "") + t(". حالا «ذخیره تنظیمات تلگرام» را بزنید.");
   }
 
   async function detectGroupChatId() {
     const token = tokenInput.value.trim();
     if (!token) {
       tgMsg.className = "msg bad";
-      tgMsg.textContent = "ابتدا توکن ربات تلگرام را وارد کنید.";
+      tgMsg.textContent = t("ابتدا توکن ربات تلگرام را وارد کنید.");
       return;
     }
     detectGroupBtn.disabled = true;
     tgMsg.className = "msg ok";
-    tgMsg.textContent = "در حال جستجوی گروه…";
+    tgMsg.textContent = t("در حال جستجوی گروه…");
     const r = await api("/api/telegram/detect-chat", "POST", { bot_token: token, kind: "group" });
     detectGroupBtn.disabled = false;
     if (!r.ok) {
@@ -686,7 +703,7 @@ function telegramCard(s) {
     groupChatIdInput.value = r.chat_id;
     syncTargetAvailability();
     tgMsg.className = "msg ok";
-    tgMsg.textContent = "شناسه گروه پیدا شد" + (r.chat_name ? " (" + r.chat_name + ")" : "") + ". حالا «ذخیره تنظیمات تلگرام» را بزنید.";
+    tgMsg.textContent = t("شناسه گروه پیدا شد") + (r.chat_name ? " (" + r.chat_name + ")" : "") + t(". حالا «ذخیره تنظیمات تلگرام» را بزنید.");
   }
 
   async function saveTelegram() {
@@ -695,12 +712,12 @@ function telegramCard(s) {
     const groupChatId = groupChatIdInput.value.trim();
     if (!token || !chatId) {
       tgMsg.className = "msg bad";
-      tgMsg.textContent = "هر دو فیلد توکن ربات و شناسه چت شخصی را وارد کنید.";
+      tgMsg.textContent = t("هر دو فیلد توکن ربات و شناسه چت شخصی را وارد کنید.");
       return;
     }
     saveTgBtn.disabled = true;
     tgMsg.className = "msg ok";
-    tgMsg.textContent = "در حال ذخیره…";
+    tgMsg.textContent = t("در حال ذخیره…");
     const r = await api("/api/telegram/config", "POST", {
       bot_token: token,
       chat_id: chatId,
@@ -717,7 +734,7 @@ function telegramCard(s) {
     if (r.invoice_target) targetSelect.value = r.invoice_target;
     refreshTgStatus();
     tgMsg.className = "msg ok";
-    tgMsg.textContent = "تنظیمات تلگرام ذخیره شد.";
+    tgMsg.textContent = t("تنظیمات تلگرام ذخیره شد.");
     toast("تنظیمات تلگرام ذخیره شد");
   }
 
@@ -726,12 +743,12 @@ function telegramCard(s) {
     const chatId = chatIdInput.value.trim();
     if (!token || !chatId) {
       tgMsg.className = "msg bad";
-      tgMsg.textContent = "ابتدا توکن ربات و شناسه چت شخصی را وارد کنید.";
+      tgMsg.textContent = t("ابتدا توکن ربات و شناسه چت شخصی را وارد کنید.");
       return;
     }
     testTgBtn.disabled = true;
     tgMsg.className = "msg ok";
-    tgMsg.textContent = "در حال ارسال پیام آزمایشی…";
+    tgMsg.textContent = t("در حال ارسال پیام آزمایشی…");
     const r = await api("/api/telegram/test", "POST", { bot_token: token, chat_id: chatId });
     testTgBtn.disabled = false;
     if (!r.ok) {
@@ -740,7 +757,7 @@ function telegramCard(s) {
       return;
     }
     tgMsg.className = "msg ok";
-    tgMsg.textContent = "✅ پیام آزمایشی به تلگرام ارسال شد. تلگرام خود را چک کنید.";
+    tgMsg.textContent = t("✅ پیام آزمایشی به تلگرام ارسال شد. تلگرام خود را چک کنید.");
   }
 
   async function disconnectTelegram() {
@@ -764,35 +781,35 @@ function telegramCard(s) {
     telegramConfigured = false;
     refreshTgStatus();
     tgMsg.className = "msg ok";
-    tgMsg.textContent = "اتصال تلگرام قطع شد.";
+    tgMsg.textContent = t("اتصال تلگرام قطع شد.");
     toast("اتصال تلگرام قطع شد");
   }
 
   return h("details", { class: "card settings-sec" },
-    h("summary", null, "🤖 اتصال به ربات تلگرام (", statusSpan, ")"),
+    h("summary", null, t("🤖 اتصال به ربات تلگرام ("), statusSpan, ")"),
     h("div", { class: "settings-sec-body" },
       h("div", { class: "note" },
-        h("div", null, "۱. در تلگرام به ربات @BotFather پیام دهید، دستور /newbot را بزنید و توکن (Token) را کپی کنید."),
-        h("div", null, "۲. توکن را پایین وارد کنید، به ربات جدید خود یک پیام (مثلاً /start) بفرستید و «دریافت خودکار شناسه چت» را بزنید."),
-        h("div", null, "۳. تنظیمات را ذخیره و با «ارسال پیام آزمایشی» تست کنید."),
-        h("div", null, "۴. (اختیاری) برای ارسال فاکتور به گروه، ربات را به گروه اضافه کنید و «دریافت خودکار شناسه گروه» را بزنید.")
+        h("div", null, t("۱. در تلگرام به ربات @BotFather پیام دهید، دستور /newbot را بزنید و توکن (Token) را کپی کنید.")),
+        h("div", null, t("۲. توکن را پایین وارد کنید، به ربات جدید خود یک پیام (مثلاً /start) بفرستید و «دریافت خودکار شناسه چت» را بزنید.")),
+        h("div", null, t("۳. تنظیمات را ذخیره و با «ارسال پیام آزمایشی» تست کنید.")),
+        h("div", null, t("۴. (اختیاری) برای ارسال فاکتور به گروه، ربات را به گروه اضافه کنید و «دریافت خودکار شناسه گروه» را بزنید."))
       ),
-      h("label", null, "توکن ربات تلگرام (Bot Token)"),
+      h("label", null, t("توکن ربات تلگرام (Bot Token)")),
       h("div", { class: "btn-row", style: "align-items:center" },
         h("div", { style: "flex:1" }, tokenInput),
         toggleTokenBtn
       ),
-      h("label", null, "شناسه چت شخصی (Chat ID)"),
+      h("label", null, t("شناسه چت شخصی (Chat ID)")),
       h("div", { class: "btn-row", style: "align-items:center" },
         h("div", { style: "flex:1" }, chatIdInput),
         detectBtn
       ),
-      h("label", null, "شناسه گروه تلگرام (اختیاری)"),
+      h("label", null, t("شناسه گروه تلگرام (اختیاری)")),
       h("div", { class: "btn-row", style: "align-items:center" },
         h("div", { style: "flex:1" }, groupChatIdInput),
         detectGroupBtn
       ),
-      h("label", null, "مقصد ارسال فاکتورها و خروجی‌ها"),
+      h("label", null, t("مقصد ارسال فاکتورها و خروجی‌ها")),
       targetSelect,
       targetHint,
       h("div", { class: "btn-row" }, saveTgBtn, testTgBtn, disconnectTgBtn),

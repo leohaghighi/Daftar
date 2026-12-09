@@ -5,9 +5,7 @@
 // result looks the same everywhere and can be saved or shared as PDF / PNG.
 // No libraries: the PDF writer below embeds each page as a JPEG image.
 
-import {
-  toFaDigits, formatAmount, formatQty, formatNumber, formatPercent, currencyLabel, displayAmount, balanceText, balanceLabel,
-} from "./util.js";
+import { toFaDigits, formatAmount, formatQty, formatNumber, formatPercent, currencyLabel, displayAmount, balanceText, balanceLabel, t } 
 import { isoToJalali } from "./jalali.js";
 import { numberToWords } from "./words.js";
 
@@ -16,7 +14,7 @@ const PAPER = {
   a4: { w: 210, h: 297, margin: 8, base: 10.5, logo: 13, cols: { row: 9, qty: 16, unit: 13, price: 26, total: 28 }, totalsShare: 0.55 },
   a5: { w: 148, h: 210, margin: 6, base: 8.5, logo: 10, cols: { row: 7, qty: 13, unit: 10, price: 20, total: 22 }, totalsShare: 0.62 },
 };
-const TITLE = { sale: "فاکتور فروش", purchase: "فاکتور خرید" };
+const TITLE = { sale: t("فاکتور فروش"), purchase: t("فاکتور خرید") };
 const FONT = "Vazirmatn, Tahoma, sans-serif";
 
 export function invoiceFileBase(inv, size) {
@@ -82,7 +80,7 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = "#000";
     ctx.strokeStyle = "#000";
-    ctx.direction = "rtl";
+    ctx.direction = getLang() === "en" ? "ltr" : "rtl";
     ctx.textBaseline = "middle";
     ctx.lineWidth = 0.25 * mm;
     pages.push(canvas);
@@ -154,7 +152,7 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
   ctx.direction = "ltr";
   const numW = ctx.measureText(number).width;
   text(number, L, metaTop, "left");
-  ctx.direction = "rtl";
+  ctx.direction = getLang() === "en" ? "ltr" : "rtl";
   text("شماره:", L + numW + 1.5 * mm, metaTop, "left");
   text("تاریخ: " + fa(isoToJalali(inv.invoice_date)), L, metaTop + lh, "left");
   y = headTop + headH + 1.5 * mm;
@@ -167,7 +165,7 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
     phone: workshop.workshop_phone, address: workshop.workshop_address,
   };
   const otherParty = {
-    name: inv.party_name || (isSale ? "مشتری متفرقه" : ""),
+    name: inv.party_name || (isSale ? t("مشتری متفرقه") : ""),
     id: inv.party_national_id, phone: inv.party_phone, address: inv.party_address,
   };
   const seller = isSale ? workshopParty : otherParty;
@@ -182,9 +180,9 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
     const add = (label, value) => {
       if (value) wrap(label + fa(value), boxW - 2 * padX).forEach((l) => items.push({ t: l, w: "400" }));
     };
-    add("کد اقتصادی / شناسه: ", p.id);
-    add("تلفن: ", p.phone);
-    add("آدرس: ", p.address);
+    add(t("کد اقتصادی / شناسه: "), p.id);
+    add(t("تلفن: "), p.phone);
+    add(t("آدرس: "), p.address);
     if (items.length === 0) items.push({ t: "—", w: "400" });
     return items;
   }
@@ -202,8 +200,8 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
       text(item.t, x + boxW - padX, y + padY + (i + 1) * lh, "right");
     });
   }
-  drawParty("فروشنده", sellerLines, R - boxW);
-  drawParty("خریدار", buyerLines, L);
+  drawParty(t("فروشنده"), sellerLines, R - boxW);
+  drawParty(t("خریدار"), buyerLines, L);
   y += partyH + 3 * mm;
 
   // ---------- Items table ----------
@@ -251,7 +249,7 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
     });
     y += rowH;
   }
-  const headerCells = ["ردیف", "شرح کالا", "توضیحات", "مقدار", "واحد", "قیمت واحد (" + cur + ")", "مبلغ (" + cur + ")"];
+  const headerCells = [t("ردیف"), t("شرح کالا"), t("توضیحات"), t("مقدار"), t("واحد"), t("قیمت واحد (") + cur + ")", t("مبلغ (") + cur + ")"];
   tableHeader = () => drawRow(headerCells, "700", "#eeeeee");
   tableHeader();
   inv.items.forEach((it, i) => {
@@ -279,17 +277,17 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
     .join(" + ");
 
   const discountLabel = inv.discount_percent_milli !== null && inv.discount_percent_milli !== undefined
-    ? "تخفیف (" + formatPercent(inv.discount_percent_milli) + ")" : "تخفیف";
+    ? t("تخفیف (") + formatPercent(inv.discount_percent_milli) + ")" : t("تخفیف");
   const totalRows = [];
-  totalRows.push(["جمع تعداد (مقدار)", qtySummary, false]);
+  totalRows.push([t("جمع تعداد (مقدار)"), qtySummary, false]);
   if (inv.discount > 0 || inv.vat_percent > 0) {
-    totalRows.push(["جمع کل", formatAmount(inv.subtotal) + " " + cur, false]);
+    totalRows.push([t("جمع کل"), formatAmount(inv.subtotal) + " " + cur, false]);
   }
   if (inv.discount > 0) totalRows.push([discountLabel, formatAmount(inv.discount) + " " + cur, false]);
   if (inv.vat_percent > 0) {
-    totalRows.push(["مالیات بر ارزش افزوده (" + formatNumber(inv.vat_percent) + "٪)", formatAmount(inv.vat) + " " + cur, false]);
+    totalRows.push([t("مالیات بر ارزش افزوده (") + formatNumber(inv.vat_percent) + t("٪)"), formatAmount(inv.vat) + " " + cur, false]);
   }
-  totalRows.push(["مبلغ قابل پرداخت", formatAmount(inv.total) + " " + cur, true]);
+  totalRows.push([t("مبلغ قابل پرداخت"), formatAmount(inv.total) + " " + cur, true]);
 
   const totalsW = CW * P.totalsShare;
   const totalsH = totalRows.length * lh + 2 * padY + 1 * mm;
@@ -307,8 +305,8 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
 
   const balRows = inv.balance_info
     ? [
-        ["مانده حساب قبل از این فاکتور", balanceText(inv.balance_info.before)],
-        ["مانده حساب پس از این فاکتور", balanceText(inv.balance_info.after)],
+        [t("مانده حساب قبل از این فاکتور"), balanceText(inv.balance_info.before)],
+        [t("مانده حساب پس از این فاکتور"), balanceText(inv.balance_info.after)],
       ]
     : null;
   const balH = balRows ? balRows.length * lh + 2 * padY : 0;
@@ -359,8 +357,8 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
   if (words || after === 0) {
     setFont("700", base);
     const wordsText = after === null
-      ? "به حروف: " + words + " " + cur
-      : "مانده حساب پس از فاکتور به حروف: " + (after === 0 ? "صفر" : words + " " + cur + " " + balanceLabel(after));
+      ? t("به حروف: ") + words + " " + cur
+      : t("مانده حساب پس از فاکتور به حروف: ") + (after === 0 ? t("صفر") : words + " " + cur + " " + balanceLabel(after));
     const lines = wrap(wordsText, CW - 2 * padX);
     const hh = lines.length * lh + 2 * padY;
     ensure(hh);
@@ -372,11 +370,11 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
   // ---------- Bank info (sale invoices only, 2-column layout when filled) ----------
   if (isSale) {
     const rightEntries = [];
-    if (workshop.bank_card) rightEntries.push({ label: "شماره کارت: ", value: fa(workshop.bank_card), ltr: true });
-    if (workshop.bank_account) rightEntries.push({ label: "شماره حساب: ", value: fa(workshop.bank_account), ltr: true });
+    if (workshop.bank_card) rightEntries.push({ label: t("شماره کارت: "), value: fa(workshop.bank_card), ltr: true });
+    if (workshop.bank_account) rightEntries.push({ label: t("شماره حساب: "), value: fa(workshop.bank_account), ltr: true });
     const leftEntries = [];
-    if (workshop.bank_sheba) leftEntries.push({ label: "شماره شبا: ", value: fa(workshop.bank_sheba), ltr: true });
-    if (workshop.bank_owner) leftEntries.push({ label: "به نام: ", value: fa(workshop.bank_owner), ltr: false });
+    if (workshop.bank_sheba) leftEntries.push({ label: t("شماره شبا: "), value: fa(workshop.bank_sheba), ltr: true });
+    if (workshop.bank_owner) leftEntries.push({ label: t("به نام: "), value: fa(workshop.bank_owner), ltr: false });
 
     if (rightEntries.length > 0 || leftEntries.length > 0) {
       setFont("400", base);
@@ -392,7 +390,7 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
             const labelW = ctx.measureText(entry.label).width;
             ctx.direction = "ltr";
             const valW = ctx.measureText(entry.value).width;
-            ctx.direction = "rtl";
+            ctx.direction = getLang() === "en" ? "ltr" : "rtl";
             if (labelW + valW <= colW) {
               out.push({ label: entry.label, labelW, ltrVal: entry.value });
             } else {
@@ -417,12 +415,12 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
           } else if (line.ltrOnly !== undefined) {
             ctx.direction = "ltr";
             text(line.ltrOnly, rightEdgeX, ly, "right");
-            ctx.direction = "rtl";
+            ctx.direction = getLang() === "en" ? "ltr" : "rtl";
           } else {
             text(line.label, rightEdgeX, ly, "right");
             ctx.direction = "ltr";
             text(line.ltrVal, rightEdgeX - line.labelW, ly, "right");
-            ctx.direction = "rtl";
+            ctx.direction = getLang() === "en" ? "ltr" : "rtl";
           }
         });
       };
@@ -437,7 +435,7 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
   ensure(signH);
   const signW = Math.min(45 * mm, CW * 0.4);
   const signLineY = y + 16 * mm;
-  [["امضای فروشنده", R - CW * 0.25, sigImg], ["امضای خریدار", L + CW * 0.25, null]].forEach(([label, cx, img]) => {
+  [[t("امضای فروشنده"), R - CW * 0.25, sigImg], [t("امضای خریدار"), L + CW * 0.25, null]].forEach(([label, cx, img]) => {
     if (img) drawContain(img, cx - signW / 2, signLineY - 15 * mm, signW, 15 * mm, false);
     hline(cx - signW / 2, cx + signW / 2, signLineY, 0.25);
     setFont("400", base);
@@ -456,11 +454,11 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
   // ---------- Page numbers and the "void" mark ----------
   pages.forEach((canvas, i) => {
     ctx = canvas.getContext("2d");
-    ctx.direction = "rtl";
+    ctx.direction = getLang() === "en" ? "ltr" : "rtl";
     ctx.textBaseline = "middle";
     if (pages.length > 1) {
       setFont("400", base * 0.85);
-      text("صفحه " + fa(String(i + 1)) + " از " + fa(String(pages.length)), W / 2, H - M * 0.75 - lh / 2, "center", "#666");
+      text("صفحه " + fa(String(i + 1)) + t(" از ") + fa(String(pages.length)), W / 2, H - M * 0.75 - lh / 2, "center", "#666");
     }
     if (inv.status === "void") {
       ctx.save();

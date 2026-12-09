@@ -5,7 +5,7 @@
 // are enabled, so sharing/printing runs directly inside the click (iPhone Safari requires that).
 
 import { getWorkshopImages } from "./api.js";
-import { h, toast, toFaDigits, errorText, getAppDefaults } from "./util.js";
+import { h, toast, toFaDigits, errorText, getAppDefaults, t } from "./util.js";
 import { renderInvoicePages, pagesToPdf, canvasToBlob, invoiceFileBase } from "./invoice-render.js";
 import { renderStatementPages, statementFileBase } from "./statement-render.js";
 import { renderReturnPages, returnFileBase } from "./return-render.js";
@@ -25,12 +25,12 @@ function printStyle(size) {
 
 // Output dialog for an invoice.
 export function openInvoiceOutput(inv, settings = {}) {
-  const kind = inv.type === "sale" ? "فروش" : "خرید";
-  const caption = "🧾 فاکتور " + kind + " شماره " + toFaDigits(inv.number) +
+  const kind = inv.type === "sale" ? t("فروش") : t("خرید");
+  const caption = t("🧾 فاکتور ") + kind + t(" شماره ") + toFaDigits(inv.number) +
     (inv.party_name ? " — " + inv.party_name : "");
   openOutput({
-    title: "خروجی فاکتور",
-    shareTitle: "فاکتور",
+    title: t("خروجی فاکتور"),
+    shareTitle: t("فاکتور"),
     caption,
     needImages: inv.type === "sale",
     render: (size, imgs) => renderInvoicePages(inv, { ...settings, ...imgs }, size),
@@ -40,11 +40,11 @@ export function openInvoiceOutput(inv, settings = {}) {
 
 // Output dialog for a person's account statement. account = response of GET /api/accounts/:id.
 export function openReturnOutput(ret, settings = {}) {
-  const caption = "↩️ مرجوعی فروش شماره " + toFaDigits(ret.number) +
+  const caption = t("↩️ مرجوعی فروش شماره ") + toFaDigits(ret.number) +
     (ret.party_name ? " — " + ret.party_name : "");
   openOutput({
-    title: "خروجی مرجوعی فروش",
-    shareTitle: "مرجوعی فروش",
+    title: t("خروجی مرجوعی فروش"),
+    shareTitle: t("مرجوعی فروش"),
     caption,
     needImages: true,
     render: (size, imgs) => renderReturnPages(ret, { ...settings, ...imgs }, size),
@@ -53,10 +53,10 @@ export function openReturnOutput(ret, settings = {}) {
 }
 
 export function openStatementOutput(account, settings = {}) {
-  const caption = "📒 صورت‌حساب" + (account.party && account.party.name ? " " + account.party.name : "");
+  const caption = t("📒 صورت‌حساب") + (account.party && account.party.name ? " " + account.party.name : "");
   openOutput({
-    title: "خروجی صورت‌حساب",
-    shareTitle: "صورت‌حساب",
+    title: t("خروجی صورت‌حساب"),
+    shareTitle: t("صورت‌حساب"),
     caption,
     needImages: false,
     render: (size) => renderStatementPages(account, settings, size),
@@ -89,18 +89,18 @@ function openOutput(opts) {
     for (const k of Object.keys(formatChips)) formatChips[k].classList.toggle("active", k === format);
   };
 
-  const shareBtn = h("button", { type: "button", class: "btn btn-primary", disabled: true, onclick: doShare }, "اشتراک‌گذاری / ذخیره");
-  const downloadBtn = h("button", { type: "button", class: "btn", disabled: true, onclick: doDownload }, "دانلود");
-  const tgBtn = h("button", { type: "button", class: "btn", disabled: true, onclick: doSendTelegram }, "📤 ارسال به تلگرام");
-  const printBtn = h("button", { type: "button", class: "btn", disabled: true, onclick: doPrint }, "چاپ");
-  const closeBtn = h("button", { type: "button", class: "btn", onclick: close }, "بستن");
+  const shareBtn = h("button", { type: "button", class: "btn btn-primary", disabled: true, onclick: doShare }, t("اشتراک‌گذاری / ذخیره"));
+  const downloadBtn = h("button", { type: "button", class: "btn", disabled: true, onclick: doDownload }, t("دانلود"));
+  const tgBtn = h("button", { type: "button", class: "btn", disabled: true, onclick: doSendTelegram }, t("📤 ارسال به تلگرام"));
+  const printBtn = h("button", { type: "button", class: "btn", disabled: true, onclick: doPrint }, t("چاپ"));
+  const closeBtn = h("button", { type: "button", class: "btn", onclick: close }, t("بستن"));
 
   sheet.append(
     h("h2", { class: "section-title" }, opts.title),
     h("div", { class: "seg" },
       mkChip(sizeChips, "a4", "A4", pickSize), mkChip(sizeChips, "a5", "A5", pickSize)),
     h("div", { class: "seg" },
-      mkChip(formatChips, "pdf", "PDF", pickFormat), mkChip(formatChips, "png", "تصویر (PNG)", pickFormat)),
+      mkChip(formatChips, "pdf", "PDF", pickFormat), mkChip(formatChips, "png", t("تصویر (PNG)"), pickFormat)),
     preview,
     status,
     h("div", { class: "btn-row" },
@@ -155,7 +155,7 @@ function openOutput(opts) {
     if (ready) ready.urls.forEach((u) => URL.revokeObjectURL(u));
     ready = null;
     clearPrintRoot();
-    preview.replaceChildren(h("div", { class: "empty" }, "در حال آماده‌سازی…"));
+    preview.replaceChildren(h("div", { class: "empty" }, t("در حال آماده‌سازی…")));
     status.textContent = "";
     try {
       const imgs = opts.needImages ? await getWorkshopImages() : {};
@@ -182,8 +182,8 @@ function openOutput(opts) {
       setButtons(true);
     } catch (e) {
       if (mine !== token) return;
-      preview.replaceChildren(h("div", { class: "empty" }, "ساخت فایل ناموفق بود."));
-      status.textContent = "لطفاً دوباره تلاش کنید.";
+      preview.replaceChildren(h("div", { class: "empty" }, t("ساخت فایل ناموفق بود.")));
+      status.textContent = t("لطفاً دوباره تلاش کنید.");
     }
   }
 
@@ -221,7 +221,7 @@ function openOutput(opts) {
   async function doSendTelegram() {
     if (!ready) return;
     tgBtn.disabled = true;
-    status.textContent = "در حال ارسال به تلگرام…";
+    status.textContent = t("در حال ارسال به تلگرام…");
     const form = new FormData();
     for (const file of chosenFiles()) {
       form.append("file", file, file.name);
@@ -247,8 +247,8 @@ function openOutput(opts) {
       return;
     }
     status.textContent = data.totalTargets > 1
-      ? "✅ به تلگرام (چت شخصی و گروه) ارسال شد."
-      : "✅ به تلگرام ارسال شد.";
+      ? t("✅ به تلگرام (چت شخصی و گروه) ارسال شد.")
+      : t("✅ به تلگرام ارسال شد.");
     toast("به تلگرام ارسال شد");
   }
 

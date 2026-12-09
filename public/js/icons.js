@@ -2,6 +2,7 @@
 // Small line-icon set (inline SVG, no external files). Used for the tab bar and shortcut lists.
 // Icons are built with createElementNS, never innerHTML.
 
+import { t } from "./util.js";
 const NS = "http://www.w3.org/2000/svg";
 
 // Each icon is a list of shapes: a string = path "d", { c: [cx, cy, r] } = circle,

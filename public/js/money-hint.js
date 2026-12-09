@@ -5,7 +5,7 @@
 //   const words = moneyWords(input, () => mode === "amount");   // only while the callback is true
 //   words.refresh();                            // call after changing input.value from code
 
-import { h, parseMoneyInput, displayAmount, currencyLabel } from "./util.js";
+import { h, parseMoneyInput, displayAmount, currencyLabel, t } from "./util.js";
 import { numberToWords } from "./words.js";
 
 export function moneyWords(input, isActive = () => true) {

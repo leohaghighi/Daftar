@@ -3,9 +3,7 @@
 
 import { api } from "./api.js";
 import { moneyWords } from "./money-hint.js";
-import {
-  h, debounce, toFaDigits, errorText, toast, formatAmount, parseMoneyInput, currencyLabel, renderSubnav,
-  saveRouteState, loadRouteState, createSearchToggle , skeletonList } from "./util.js";
+import { h, debounce, toFaDigits, errorText, toast, formatAmount, parseMoneyInput, currencyLabel, renderSubnav, saveRouteState, loadRouteState, createSearchToggle, skeletonList, t } from "./util.js";
 
 export function renderPartyList(view) {
   const stateKey = "parties:list";
@@ -15,11 +13,11 @@ export function renderPartyList(view) {
 
   const searchToggle = createSearchToggle({
     value: state.q,
-    placeholder: "جستجوی نام یا تلفن…",
+    placeholder: t("جستجوی نام یا تلفن…"),
     onInput: debounce((val) => { state.q = val.trim(); load(); }, 250),
   });
 
-  const chipDefs = [["", "همه"], ["customer", "مشتری‌ها"], ["supplier", "تأمین‌کنندگان"]];
+  const chipDefs = [["", t("همه")], ["customer", t("مشتری‌ها")], ["supplier", t("تأمین‌کنندگان")]];
   const chipButtons = chipDefs.map(([role, label]) =>
     h("button", {
       type: "button",
@@ -38,14 +36,14 @@ export function renderPartyList(view) {
   });
 
   view.replaceChildren(
-    renderSubnav([["accounts", "#/accounts", "بدهکار و بستانکار"], ["parties", "#/parties", "اشخاص"], ["payments", "#/payments", "دریافت و پرداخت"]], "parties"),
-    h("h1", { class: "page-title" }, "مشتری‌ها و تأمین‌کنندگان"),
+    renderSubnav([["accounts", "#/accounts", t("بدهکار و بستانکار")], ["parties", "#/parties", t("اشخاص")], ["payments", "#/payments", t("دریافت و پرداخت")]], "parties"),
+    h("h1", { class: "page-title" }, t("مشتری‌ها و تأمین‌کنندگان")),
     h("div", { class: "toolbar" },
       searchToggle.button,
-      h("a", { class: "btn btn-primary btn-small", href: "#/parties/new" }, "+ شخص جدید")),
+      h("a", { class: "btn btn-primary btn-small", href: "#/parties/new" }, t("+ شخص جدید"))),
     searchToggle.bar,
     h("div", { class: "chips" }, chipButtons),
-    h("label", { class: "check-row" }, archivedBox, "نمایش بایگانی‌شده‌ها"),
+    h("label", { class: "check-row" }, archivedBox, t("نمایش بایگانی‌شده‌ها")),
     listBox
   );
 
@@ -65,8 +63,8 @@ export function renderPartyList(view) {
       listBox.replaceChildren(
         h("div", { class: "empty" },
           state.q || state.role || state.archived
-            ? "موردی با این مشخصات پیدا نشد."
-            : "هنوز کسی ثبت نشده است. با دکمه‌ی «شخص جدید» شروع کنید.")
+            ? t("موردی با این مشخصات پیدا نشد.")
+            : t("هنوز کسی ثبت نشده است. با دکمه‌ی «شخص جدید» شروع کنید."))
       );
       return;
     }
@@ -78,9 +76,9 @@ export function renderPartyList(view) {
 
 function roleBadges(p) {
   return [
-    p.is_customer ? h("span", { class: "badge" }, "مشتری") : null,
-    p.is_supplier ? h("span", { class: "badge" }, "تأمین‌کننده") : null,
-    !p.active ? h("span", { class: "badge" }, "بایگانی") : null,
+    p.is_customer ? h("span", { class: "badge" }, t("مشتری")) : null,
+    p.is_supplier ? h("span", { class: "badge" }, t("تأمین‌کننده")) : null,
+    !p.active ? h("span", { class: "badge" }, t("بایگانی")) : null,
   ];
 }
 
@@ -102,12 +100,12 @@ export async function renderPartyForm(view, idText) {
   };
 
   if (!isNew) {
-    view.replaceChildren(h("div", { class: "empty" }, "در حال بارگذاری…"));
+    view.replaceChildren(h("div", { class: "empty" }, t("در حال بارگذاری…")));
     const res = await api("/api/parties/" + Number(idText));
     if (!res.ok) {
       view.replaceChildren(
         h("div", { class: "empty" }, errorText(res.error)),
-        h("a", { class: "btn btn-block", href: "#/parties" }, "بازگشت")
+        h("a", { class: "btn btn-block", href: "#/parties" }, t("بازگشت"))
       );
       return;
     }
@@ -116,7 +114,7 @@ export async function renderPartyForm(view, idText) {
 
   const nameInput = h("input", { type: "text", value: toFaDigits(party.name), autocomplete: "off" });
   let role = party.is_supplier && !party.is_customer ? "supplier" : "customer";
-  const roleBtns = [["customer", "مشتری (به او می‌فروشم)"], ["supplier", "تأمین‌کننده (از او می‌خرم)"]].map(([val, label]) =>
+  const roleBtns = [["customer", t("مشتری (به او می‌فروشم)")], ["supplier", t("تأمین‌کننده (از او می‌خرم)")]].map(([val, label]) =>
     h("button", {
       type: "button",
       class: "seg-switch-btn" + (role === val ? " active" : ""),
@@ -134,11 +132,11 @@ export async function renderPartyForm(view, idText) {
   // Opening balance: what was owed BEFORE the app was used. Debtor = he owes us, creditor = we owe him.
   let obSign = party.opening_balance < 0 ? -1 : 1;
   const obInput = h("input", {
-    type: "text", inputmode: "numeric", autocomplete: "off", placeholder: "۰",
+    type: "text", inputmode: "numeric", autocomplete: "off", placeholder: t("۰"),
     value: party.opening_balance !== 0 ? formatAmount(Math.abs(party.opening_balance)) : "",
   });
   const obWords = moneyWords(obInput);
-  const obChips = [[1, "بدهکار (او به من بدهکار است)"], [-1, "بستانکار (من به او بدهکارم)"]].map(([sign, label]) =>
+  const obChips = [[1, t("بدهکار (او به من بدهکار است)")], [-1, t("بستانکار (من به او بدهکارم)")]].map(([sign, label]) =>
     h("button", {
       type: "button", class: "chip" + (sign === obSign ? " active" : ""),
       onclick: () => {
@@ -147,19 +145,19 @@ export async function renderPartyForm(view, idText) {
       },
     }, label));
   const msg = h("div", { class: "msg bad" });
-  const saveButton = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "ذخیره");
+  const saveButton = h("button", { type: "submit", class: "btn btn-primary btn-block" }, t("ذخیره"));
 
   const form = h("form", { class: "card", autocomplete: "off" },
-    h("label", null, "نام (شخص یا شرکت)"), nameInput,
-    h("label", null, "نقش"),
+    h("label", null, t("نام (شخص یا شرکت)")), nameInput,
+    h("label", null, t("نقش")),
     h("div", { class: "seg-switch", style: "margin-top:6px;margin-bottom:4px" }, ...roleBtns),
-    h("label", null, "تلفن"), phoneInput,
-    h("label", null, "کد ملی / شناسه ملی (اختیاری)"), idInput,
-    h("label", null, "آدرس (اختیاری)"), addressInput,
-    h("label", null, "توضیحات (اختیاری)"), noteInput,
-    h("label", null, "مانده اول دوره (" + currencyLabel() + ") — اختیاری"), obInput, obWords,
+    h("label", null, t("تلفن")), phoneInput,
+    h("label", null, t("کد ملی / شناسه ملی (اختیاری)")), idInput,
+    h("label", null, t("آدرس (اختیاری)")), addressInput,
+    h("label", null, t("توضیحات (اختیاری)")), noteInput,
+    h("label", null, t("مانده اول دوره (") + currencyLabel() + t(") — اختیاری")), obInput, obWords,
     h("div", { class: "seg" }, obChips),
-    h("div", { class: "hint" }, "فقط اگر قبل از شروع کار با این برنامه، بین شما و این شخص بدهی یا طلبی بوده وارد کنید. خالی = صفر."),
+    h("div", { class: "hint" }, t("فقط اگر قبل از شروع کار با این برنامه، بین شما و این شخص بدهی یا طلبی بوده وارد کنید. خالی = صفر.")),
     saveButton,
     msg
   );
@@ -184,7 +182,7 @@ export async function renderPartyForm(view, idText) {
     };
     saveButton.disabled = true;
     msg.className = "msg ok";
-    msg.textContent = "لطفاً صبر کنید…";
+    msg.textContent = t("لطفاً صبر کنید…");
     const res = isNew
       ? await api("/api/parties", "POST", payload)
       : await api("/api/parties/" + party.id, "PUT", payload);
@@ -199,10 +197,10 @@ export async function renderPartyForm(view, idText) {
     else location.hash = "#/parties";
   });
 
-  const parts = [h("h1", { class: "page-title" }, isNew ? "شخص جدید" : "ویرایش"), form];
+  const parts = [h("h1", { class: "page-title" }, isNew ? t("شخص جدید") : t("ویرایش")), form];
 
   if (!isNew) {
-    parts.push(h("a", { class: "btn btn-block", href: "#/accounts/" + party.id }, "حساب و صورت‌حساب این شخص"));
+    parts.push(h("a", { class: "btn btn-block", href: "#/accounts/" + party.id }, t("حساب و صورت‌حساب این شخص")));
     const archiveButton = h("button", {
       type: "button",
       class: "btn btn-block" + (party.active ? " btn-danger" : ""),
@@ -214,15 +212,15 @@ export async function renderPartyForm(view, idText) {
           toast(errorText(res.error));
           return;
         }
-        toast(party.active ? "بایگانی شد" : "بازگردانی شد");
+        toast(party.active ? t("بایگانی شد") : t("بازگردانی شد"));
         location.hash = "#/parties";
       },
-    }, party.active ? "بایگانی" : "بازگردانی");
+    }, party.active ? t("بایگانی") : t("بازگردانی"));
     parts.push(archiveButton);
     parts.push(h("p", { class: "note" },
-      "شخص هرگز پاک نمی‌شود تا فاکتورهای قبلی سالم بمانند. بایگانی‌شده‌ها در فاکتور جدید نشان داده نمی‌شوند."));
+      t("شخص هرگز پاک نمی‌شود تا فاکتورهای قبلی سالم بمانند. بایگانی‌شده‌ها در فاکتور جدید نشان داده نمی‌شوند.")));
   }
-  parts.push(h("a", { class: "btn btn-block", href: "#/parties" }, "بازگشت به لیست"));
+  parts.push(h("a", { class: "btn btn-block", href: "#/parties" }, t("بازگشت به لیست")));
 
   view.replaceChildren(...parts);
 }

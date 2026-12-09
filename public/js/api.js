@@ -1,6 +1,7 @@
 // public/js/api.js
 // One function for all calls to the server.
 
+import { t } from "./util.js";
 let onUnauthorized = () => {};
 
 export function setUnauthorizedHandler(fn) {

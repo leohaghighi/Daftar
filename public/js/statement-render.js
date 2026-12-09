@@ -5,7 +5,7 @@
 //   debit  = increases what the person owes us (sale invoice, money we paid him)
 //   credit = decreases it (purchase invoice, money he paid us)
 
-import { toFaDigits, formatAmount, currencyLabel, balanceText } from "./util.js";
+import { toFaDigits, formatAmount, currencyLabel, balanceText, t } 
 import { isoToJalali, todayIso } from "./jalali.js";
 import { entryDescription } from "./account-text.js";
 
@@ -52,7 +52,7 @@ export async function renderStatementPages(account, workshop, size, dpi = 200) {
     ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = "#000";
     ctx.strokeStyle = "#000";
-    ctx.direction = "rtl";
+    ctx.direction = getLang() === "en" ? "ltr" : "rtl";
     ctx.textBaseline = "middle";
     ctx.lineWidth = 0.25 * mm;
     pages.push(canvas);
@@ -145,8 +145,8 @@ export async function renderStatementPages(account, workshop, size, dpi = 200) {
     y += rowH;
   }
   const dash = (n) => (n ? formatAmount(n) : "—");
-  const balCell = (b) => (b === 0 ? "۰" : formatAmount(Math.abs(b)) + (b > 0 ? " بد" : " بس"));
-  const headerCells = ["ردیف", "تاریخ", "شرح", "بدهکار", "بستانکار", "مانده"];
+  const balCell = (b) => (b === 0 ? t("۰") : formatAmount(Math.abs(b)) + (b > 0 ? t(" بد") : t(" بس")));
+  const headerCells = [t("ردیف"), t("تاریخ"), t("شرح"), t("بدهکار"), t("بستانکار"), t("مانده")];
   tableHeader = () => drawRow(headerCells, "700", "#eeeeee");
   tableHeader();
   account.entries.forEach((e, i) => {
@@ -168,23 +168,23 @@ export async function renderStatementPages(account, workshop, size, dpi = 200) {
 
   // ---------- Final balance ----------
   setFont("700", base * 1.15);
-  const finalText = "مانده نهایی: " + balanceText(account.balance);
+  const finalText = t("مانده نهایی: ") + balanceText(account.balance);
   const boxH = lh * 1.2 + 2 * padY;
   ensure(boxH + 6 * mm);
   ctx.strokeRect(L, y, CW, boxH);
   text(finalText, R - padX, y + padY, "right");
   y += boxH + 2 * mm;
   setFont("400", base * 0.85);
-  text("مبالغ به " + cur + " است. «بد» = بدهکار (طلب ما)، «بس» = بستانکار (بدهی ما).", R, y, "right", "#555");
+  text("مبالغ به " + cur + t(" است. «بد» = بدهکار (طلب ما)، «بس» = بستانکار (بدهی ما)."), R, y, "right", "#555");
 
   // ---------- Page numbers ----------
   if (pages.length > 1) {
     pages.forEach((canvas, i) => {
       ctx = canvas.getContext("2d");
-      ctx.direction = "rtl";
+      ctx.direction = getLang() === "en" ? "ltr" : "rtl";
       ctx.textBaseline = "middle";
       setFont("400", base * 0.85);
-      text("صفحه " + fa(String(i + 1)) + " از " + fa(String(pages.length)), W / 2, H - M * 0.75 - lh / 2, "center", "#666");
+      text("صفحه " + fa(String(i + 1)) + t(" از ") + fa(String(pages.length)), W / 2, H - M * 0.75 - lh / 2, "center", "#666");
     });
   }
   return pages;

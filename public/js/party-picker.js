@@ -10,22 +10,22 @@
 //   picker.getSelected(), picker.setParty(p, notify = true)
 //   onChange(p | null) is called when a person is tapped or the typed text is changed afterwards.
 
-import { h, normalizeDigits, toFaDigits } from "./util.js";
+import { h, normalizeDigits, toFaDigits, t } from "./util.js";
 
-export const PICK_ERROR = "شخص را از پیشنهادها یا دکمهٔ «لیست» انتخاب کنید.";
+export const PICK_ERROR = t("شخص را از پیشنهادها یا دکمهٔ «لیست» انتخاب کنید.");
 
 const norm = (t) =>
-  normalizeDigits(String(t || "")).replace(/ي/g, "ی").replace(/ك/g, "ک").toLowerCase().trim();
+  normalizeDigits(String(t || "")).replace(/ي/g, t("ی")).replace(/ك/g, t("ک")).toLowerCase().trim();
 
-export function createPartyPicker({ parties, allowNone = false, placeholder = "نام را تایپ کنید…", initial = null, onChange }) {
+export function createPartyPicker({ parties, allowNone = false, placeholder = t("نام را تایپ کنید…"), initial = null, onChange }) {
   let selected = null;
   const input = h("input", { type: "text", autocomplete: "off", placeholder });
   const box = h("div", { class: "suggest hidden" });
-  const listButton = h("button", { type: "button", class: "btn btn-small pick-btn" }, "لیست");
+  const listButton = h("button", { type: "button", class: "btn btn-small pick-btn" }, t("لیست"));
 
   function show(list) {
     if (list.length === 0) {
-      box.replaceChildren(h("div", { class: "suggest-empty" }, "شخصی با این نام پیدا نشد."));
+      box.replaceChildren(h("div", { class: "suggest-empty" }, t("شخصی با این نام پیدا نشد.")));
     } else {
       box.replaceChildren(...list.map((p) =>
         h("button", { type: "button", class: "suggest-item", onclick: () => setParty(p, true) },

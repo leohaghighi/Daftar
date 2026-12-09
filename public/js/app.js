@@ -5,7 +5,8 @@ import { api, setUnauthorizedHandler, clearWorkshopImagesCache, getWorkshopImage
 import { iconSpan } from "./icons.js";
 
 import {
-  h, toFaDigits, jalaliText, setAppDefaults, getAppDefaults, formatMoney, parseHomeShortcuts, parseHomeSections, clearAllRouteStates, skeleton, resetSubnavState, applyHeaderBranding,
+  h, toFaDigits, jalaliText, setAppDefaults, getAppDefaults, formatMoney, parseHomeShortcuts, parseHomeSections, clearAllRouteStates, skeleton, resetSubnavState,
+  applyHeaderBranding, t, getLang, setLang, EN_MONTHS,
 } from "./util.js";
 import { JALALI_MONTHS, isoToJalaliParts, todayIso } from "./jalali.js";
 // Route modules are lazy-loaded via dynamic import() on navigation.
@@ -25,17 +26,17 @@ const SEEN_VERSION_KEY = "ledger_seen_version";
 let updateModalOpen = false;
 
 const TABS = [
-  { id: "home", href: "#/", icon: "🏠", label: "خانه" },
-  { id: "invoices", href: "#/invoices", icon: "🧾", label: "فاکتورها" },
-  { id: "parties", href: "#/accounts", icon: "📒", label: "مالی و اشخاص" },
-  { id: "stock", href: "#/stock", icon: "📦", label: "کالا و انبار" },
-  { id: "more", href: "#/more", icon: "☰", label: "بیشتر" },
+  { id: "home", href: "#/", icon: "🏠", label: t("خانه") },
+  { id: "invoices", href: "#/invoices", icon: "🧾", label: t("فاکتورها") },
+  { id: "parties", href: "#/accounts", icon: "📒", label: t("مالی و اشخاص") },
+  { id: "stock", href: "#/stock", icon: "📦", label: t("کالا و انبار") },
+  { id: "more", href: "#/more", icon: "☰", label: t("بیشتر") },
 ];
 
 async function boot() {
   clearWorkshopImagesCache();
   setUnauthorizedHandler(() => {}); // avoid loops while checking login
-  root.replaceChildren(h("div", { class: "auth-wrap" }, h("div", { class: "note" }, "در حال بارگذاری…")));
+  root.replaceChildren(h("div", { class: "auth-wrap" }, h("div", { class: "note" }, t("در حال بارگذاری…"))));
 
   const me = await api("/api/me");
   if (me.ok) {
@@ -67,7 +68,7 @@ async function boot() {
   }
   if (me.error === "network_error") {
     const { renderAuth } = await import("./auth-view.js");
-    renderAuth(root, "login", boot, "ارتباط با سرور برقرار نشد.");
+    renderAuth(root, "login", boot, t("ارتباط با سرور برقرار نشد."));
     return;
   }
   const [status, { renderAuth }] = await Promise.all([
@@ -83,15 +84,15 @@ function showLeaveConfirm(onConfirm) {
   backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
   backdrop.append(
     h("div", { class: "modal-sheet" },
-      h("h2", { class: "section-title" }, "لغو فرم؟"),
-      h("p", { class: "note" }, "تغییراتی که وارد کرده‌اید ذخیره نشده است. می‌خواهید خارج شوید؟"),
+      h("h2", { class: "section-title" }, t("لغو فرم؟")),
+      h("p", { class: "note" }, t("تغییراتی که وارد کرده‌اید ذخیره نشده است. می‌خواهید خارج شوید؟")),
       h("div", { class: "btn-row" },
-        h("button", { type: "button", class: "btn", onclick: close }, "ادامه ویرایش"),
+        h("button", { type: "button", class: "btn", onclick: close }, t("ادامه ویرایش")),
         h("button", {
           type: "button",
           class: "btn btn-danger",
           onclick: () => { close(); onConfirm(); },
-        }, "بله، لغو شود")
+        }, t("بله، لغو شود"))
       )
     )
   );
@@ -196,71 +197,71 @@ window.__ledgerAfterSave = (fallbackHash) => {
 function getBreadcrumbs(hash) {
   if (isDmReturnDetail(hash)) {
     const tail = hash.startsWith("#/accounts/")
-      ? "صورتحساب"
+      ? t("صورتحساب")
       : hash.startsWith("#/products/")
-        ? "جزئیات کالا"
+        ? t("جزئیات کالا")
         : hash.startsWith("#/employees/")
-          ? "جزئیات کارمند"
-          : "جزئیات هزینه";
+          ? t("جزئیات کارمند")
+          : t("جزئیات هزینه");
     return [
-      { label: "بیشتر", href: "#/more" },
-      { label: "مدیریت اطلاعات", href: "#/data-manage" },
+      { label: t("بیشتر"), href: "#/more" },
+      { label: t("مدیریت اطلاعات"), href: "#/data-manage" },
       { label: tail },
     ];
   }
-  if (hash === "#/products") return [{ label: "کالا و انبار", href: "#/stock" }, { label: "کالاها" }];
-  if (hash === "#/products/bulk-price") return [{ label: "کالا و انبار", href: "#/stock" }, { label: "تغییر قیمت گروهی" }];
-  if (hash === "#/products/new") return [{ label: "کالا و انبار", href: "#/stock" }, { label: "کالای جدید" }];
-  if (/^#\/products\/\d+/.test(hash)) return [{ label: "کالا و انبار", href: "#/stock" }, { label: "جزئیات کالا" }];
-  if (hash.startsWith("#/stock?")) return [{ label: "کالا و انبار" }];
-  if (hash === "#/stock") return [{ label: "کالا و انبار" }];
-  if (hash === "#/stock/increase") return [{ label: "کالا و انبار", href: "#/stock" }, { label: "موجودی" }];
-  if (/^#\/stock\/\d+$/.test(hash)) return [{ label: "کالا و انبار", href: "#/stock" }, { label: "گردش موجودی" }];
+  if (hash === "#/products") return [{ label: t("کالا و انبار"), href: "#/stock" }, { label: t("کالاها") }];
+  if (hash === "#/products/bulk-price") return [{ label: t("کالا و انبار"), href: "#/stock" }, { label: t("تغییر قیمت گروهی") }];
+  if (hash === "#/products/new") return [{ label: t("کالا و انبار"), href: "#/stock" }, { label: t("کالای جدید") }];
+  if (/^#\/products\/\d+/.test(hash)) return [{ label: t("کالا و انبار"), href: "#/stock" }, { label: t("جزئیات کالا") }];
+  if (hash.startsWith("#/stock?")) return [{ label: t("کالا و انبار") }];
+  if (hash === "#/stock") return [{ label: t("کالا و انبار") }];
+  if (hash === "#/stock/increase") return [{ label: t("کالا و انبار"), href: "#/stock" }, { label: t("موجودی") }];
+  if (/^#\/stock\/\d+$/.test(hash)) return [{ label: t("کالا و انبار"), href: "#/stock" }, { label: t("گردش موجودی") }];
 
-  if (hash === "#/parties") return [{ label: "مالی و اشخاص", href: "#/accounts" }, { label: "اشخاص" }];
-  if (hash === "#/parties/new") return [{ label: "مالی و اشخاص", href: "#/accounts" }, { label: "شخص جدید" }];
-  if (/^#\/parties\/\d+$/.test(hash)) return [{ label: "مالی و اشخاص", href: "#/accounts" }, { label: "ویرایش شخص" }];
-  if (hash.startsWith("#/accounts?")) return [{ label: "مالی و اشخاص" }];
-  if (hash === "#/accounts") return [{ label: "مالی و اشخاص" }];
-  if (/^#\/accounts\/\d+$/.test(hash)) return [{ label: "مالی و اشخاص", href: "#/accounts" }, { label: "صورتحساب" }];
-  if (hash === "#/payments") return [{ label: "مالی و اشخاص", href: "#/accounts" }, { label: "دریافت و پرداخت" }];
-  if (hash.startsWith("#/payments/new/in")) return [{ label: "دریافت و پرداخت", href: "#/payments" }, { label: "دریافت جدید" }];
-  if (hash.startsWith("#/payments/new/out")) return [{ label: "دریافت و پرداخت", href: "#/payments" }, { label: "پرداخت جدید" }];
-  if (/^#\/payments\/\d+$/.test(hash)) return [{ label: "دریافت و پرداخت", href: "#/payments" }, { label: "جزئیات تراکنش" }];
+  if (hash === "#/parties") return [{ label: t("مالی و اشخاص"), href: "#/accounts" }, { label: t("اشخاص") }];
+  if (hash === "#/parties/new") return [{ label: t("مالی و اشخاص"), href: "#/accounts" }, { label: t("شخص جدید") }];
+  if (/^#\/parties\/\d+$/.test(hash)) return [{ label: t("مالی و اشخاص"), href: "#/accounts" }, { label: t("ویرایش شخص") }];
+  if (hash.startsWith("#/accounts?")) return [{ label: t("مالی و اشخاص") }];
+  if (hash === "#/accounts") return [{ label: t("مالی و اشخاص") }];
+  if (/^#\/accounts\/\d+$/.test(hash)) return [{ label: t("مالی و اشخاص"), href: "#/accounts" }, { label: t("صورتحساب") }];
+  if (hash === "#/payments") return [{ label: t("مالی و اشخاص"), href: "#/accounts" }, { label: t("دریافت و پرداخت") }];
+  if (hash.startsWith("#/payments/new/in")) return [{ label: t("دریافت و پرداخت"), href: "#/payments" }, { label: t("دریافت جدید") }];
+  if (hash.startsWith("#/payments/new/out")) return [{ label: t("دریافت و پرداخت"), href: "#/payments" }, { label: t("پرداخت جدید") }];
+  if (/^#\/payments\/\d+$/.test(hash)) return [{ label: t("دریافت و پرداخت"), href: "#/payments" }, { label: t("جزئیات تراکنش") }];
 
-  if (hash === "#/invoices") return [{ label: "فاکتورها" }];
-  if (hash === "#/invoices/sale") return [{ label: "فاکتورها", href: "#/invoices" }, { label: "فروش" }];
-  if (hash.startsWith("#/invoices/shipping")) return [{ label: "فاکتورها", href: "#/invoices" }, { label: "وضعیت ارسال" }];
-  if (hash === "#/invoices/purchase") return [{ label: "فاکتورها", href: "#/invoices" }, { label: "خرید" }];
-  if (hash.startsWith("#/invoices/new/sale")) return [{ label: "فاکتورها", href: "#/invoices/sale" }, { label: "فروش جدید" }];
-  if (hash.startsWith("#/invoices/new/purchase")) return [{ label: "فاکتورها", href: "#/invoices/purchase" }, { label: "خرید جدید" }];
-  if (/^#\/invoices\/\d+\/edit$/.test(hash)) return [{ label: "فاکتورها", href: "#/invoices" }, { label: "ویرایش فاکتور" }];
-  if (/^#\/invoices\/\d+$/.test(hash)) return [{ label: "فاکتورها", href: "#/invoices" }, { label: "جزئیات فاکتور" }];
-  if (hash === "#/returns") return [{ label: "فاکتورها", href: "#/invoices" }, { label: "مرجوعی‌ها" }];
-  if (hash.startsWith("#/returns/new")) return [{ label: "مرجوعی‌ها", href: "#/returns" }, { label: "مرجوعی جدید" }];
-  if (/^#\/returns\/\d+$/.test(hash)) return [{ label: "مرجوعی‌ها", href: "#/returns" }, { label: "جزئیات مرجوعی" }];
+  if (hash === "#/invoices") return [{ label: t("فاکتورها") }];
+  if (hash === "#/invoices/sale") return [{ label: t("فاکتورها"), href: "#/invoices" }, { label: t("فروش") }];
+  if (hash.startsWith("#/invoices/shipping")) return [{ label: t("فاکتورها"), href: "#/invoices" }, { label: t("وضعیت ارسال") }];
+  if (hash === "#/invoices/purchase") return [{ label: t("فاکتورها"), href: "#/invoices" }, { label: t("خرید") }];
+  if (hash.startsWith("#/invoices/new/sale")) return [{ label: t("فاکتورها"), href: "#/invoices/sale" }, { label: t("فروش جدید") }];
+  if (hash.startsWith("#/invoices/new/purchase")) return [{ label: t("فاکتورها"), href: "#/invoices/purchase" }, { label: t("خرید جدید") }];
+  if (/^#\/invoices\/\d+\/edit$/.test(hash)) return [{ label: t("فاکتورها"), href: "#/invoices" }, { label: t("ویرایش فاکتور") }];
+  if (/^#\/invoices\/\d+$/.test(hash)) return [{ label: t("فاکتورها"), href: "#/invoices" }, { label: t("جزئیات فاکتور") }];
+  if (hash === "#/returns") return [{ label: t("فاکتورها"), href: "#/invoices" }, { label: t("مرجوعی‌ها") }];
+  if (hash.startsWith("#/returns/new")) return [{ label: t("مرجوعی‌ها"), href: "#/returns" }, { label: t("مرجوعی جدید") }];
+  if (/^#\/returns\/\d+$/.test(hash)) return [{ label: t("مرجوعی‌ها"), href: "#/returns" }, { label: t("جزئیات مرجوعی") }];
 
-  if (hash === "#/more") return [{ label: "بیشتر" }];
-  if (hash === "#/expenses") return [{ label: "بیشتر", href: "#/more" }, { label: "هزینه‌ها" }];
-  if (hash === "#/expenses/new") return [{ label: "هزینه‌ها", href: "#/expenses" }, { label: "هزینه جدید" }];
-  if (/^#\/expenses\/\d+$/.test(hash)) return [{ label: "هزینه‌ها", href: "#/expenses" }, { label: "جزئیات هزینه" }];
-  if (hash === "#/employees") return [{ label: "بیشتر", href: "#/more" }, { label: "کارکنان و حقوق" }];
-  if (hash === "#/employees/new") return [{ label: "کارکنان و حقوق", href: "#/employees" }, { label: "کارمند جدید" }];
-  if (/^#\/employees\/\d+\/edit$/.test(hash)) return [{ label: "کارکنان و حقوق", href: "#/employees" }, { label: "ویرایش کارمند" }];
-  if (/^#\/employees\/\d+$/.test(hash)) return [{ label: "کارکنان و حقوق", href: "#/employees" }, { label: "جزئیات کارمند" }];
-  if (/^#\/payroll\/\d+\/\d+\/\d+\/pay$/.test(hash)) return [{ label: "کارکنان و حقوق", href: "#/employees" }, { label: "پرداخت حقوق" }];
+  if (hash === "#/more") return [{ label: t("بیشتر") }];
+  if (hash === "#/expenses") return [{ label: t("بیشتر"), href: "#/more" }, { label: t("هزینه‌ها") }];
+  if (hash === "#/expenses/new") return [{ label: t("هزینه‌ها"), href: "#/expenses" }, { label: t("هزینه جدید") }];
+  if (/^#\/expenses\/\d+$/.test(hash)) return [{ label: t("هزینه‌ها"), href: "#/expenses" }, { label: t("جزئیات هزینه") }];
+  if (hash === "#/employees") return [{ label: t("بیشتر"), href: "#/more" }, { label: t("کارکنان و حقوق") }];
+  if (hash === "#/employees/new") return [{ label: t("کارکنان و حقوق"), href: "#/employees" }, { label: t("کارمند جدید") }];
+  if (/^#\/employees\/\d+\/edit$/.test(hash)) return [{ label: t("کارکنان و حقوق"), href: "#/employees" }, { label: t("ویرایش کارمند") }];
+  if (/^#\/employees\/\d+$/.test(hash)) return [{ label: t("کارکنان و حقوق"), href: "#/employees" }, { label: t("جزئیات کارمند") }];
+  if (/^#\/payroll\/\d+\/\d+\/\d+\/pay$/.test(hash)) return [{ label: t("کارکنان و حقوق"), href: "#/employees" }, { label: t("پرداخت حقوق") }];
   if (/^#\/payroll\//.test(hash)) return [{ label: "کارکنان و حقوق", href: "#/employees" }, { label: "ثبت کارکرد" }];
-  if (hash === "#/reports") return [{ label: "بیشتر", href: "#/more" }, { label: "گزارش‌ها" }];
-  if (hash === "#/reports/production") return [{ label: "گزارش‌ها", href: "#/reports" }, { label: "تولید" }];
-  if (hash.startsWith("#/reports/monthly")) return [{ label: "گزارش‌ها", href: "#/reports" }, { label: "جزئیات ماه به ماه" }];
-  if (hash === "#/reports/yearly-sales") return [{ label: "گزارش‌ها", href: "#/reports" }, { label: "مقایسهٔ فروش سالانه" }];
-  if (hash.startsWith("#/reports/products")) return [{ label: "گزارش‌ها", href: "#/reports" }, { label: "کالاهای برتر" }];
-  if (hash.startsWith("#/reports/customers/")) return [{ label: "مشتریان برتر", href: "#/reports/customers" }, { label: "کالاهای مشتری" }];
-  if (hash.startsWith("#/reports/customers")) return [{ label: "گزارش‌ها", href: "#/reports" }, { label: "مشتریان برتر" }];
-  if (hash === "#/backup") return [{ label: "بیشتر", href: "#/more" }, { label: "پشتیبان‌گیری" }];
-  if (hash === "#/settings") return [{ label: "بیشتر", href: "#/more" }, { label: "تنظیمات" }];
-  if (hash === "#/data-manage") return [{ label: "بیشتر", href: "#/more" }, { label: "مدیریت اطلاعات" }];
-  if (hash === "#/fiscal-close") return [{ label: "بیشتر", href: "#/more" }, { label: "بستن سال مالی و آرشیو" }];
+  if (hash === "#/reports") return [{ label: t("بیشتر"), href: "#/more" }, { label: t("گزارش‌ها") }];
+  if (hash === "#/reports/production") return [{ label: t("گزارش‌ها"), href: "#/reports" }, { label: t("تولید") }];
+  if (hash.startsWith("#/reports/monthly")) return [{ label: t("گزارش‌ها"), href: "#/reports" }, { label: t("جزئیات ماه به ماه") }];
+  if (hash === "#/reports/yearly-sales") return [{ label: t("گزارش‌ها"), href: "#/reports" }, { label: t("مقایسهٔ فروش سالانه") }];
+  if (hash.startsWith("#/reports/products")) return [{ label: t("گزارش‌ها"), href: "#/reports" }, { label: t("کالاهای برتر") }];
+  if (hash.startsWith("#/reports/customers/")) return [{ label: t("مشتریان برتر"), href: "#/reports/customers" }, { label: t("کالاهای مشتری") }];
+  if (hash.startsWith("#/reports/customers")) return [{ label: t("گزارش‌ها"), href: "#/reports" }, { label: t("مشتریان برتر") }];
+  if (hash === "#/backup") return [{ label: t("بیشتر"), href: "#/more" }, { label: t("پشتیبان‌گیری") }];
+  if (hash === "#/settings") return [{ label: t("بیشتر"), href: "#/more" }, { label: t("تنظیمات") }];
+  if (hash === "#/data-manage") return [{ label: t("بیشتر"), href: "#/more" }, { label: t("مدیریت اطلاعات") }];
+  if (hash === "#/fiscal-close") return [{ label: t("بیشتر"), href: "#/more" }, { label: t("بستن سال مالی و آرشیو") }];
   return [];
 }
 
@@ -271,10 +272,10 @@ function setBackButtonIcon(isToHome) {
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4.5v-6h3v6H18a1 1 0 0 0 1-1V9.5"/>' +
       "</svg>";
-    backButton.setAttribute("aria-label", "بازگشت به خانه");
+    backButton.setAttribute("aria-label", t("بازگشت به خانه"));
   } else {
     backButton.textContent = "→";
-    backButton.setAttribute("aria-label", "بازگشت");
+    backButton.setAttribute("aria-label", t("بازگشت"));
   }
 }
 
@@ -373,10 +374,10 @@ function drawShell() {
   backButton = h("button", {
     type: "button",
     class: "header-back",
-    "aria-label": "بازگشت",
+    "aria-label": t("بازگشت"),
     hidden: true,
     onclick: handleBackClick,
-  }, "→");
+  }, getLang() === "en" ? "←" : "→");
 
   tabLinks = {};
   const tabbar = h("nav", { class: "tabbar" },
@@ -397,10 +398,10 @@ function drawShell() {
     class: "header-backup-pill",
     href: "#/backup",
     hidden: true,
-    title: "آخرین پشتیبان",
+    title: t("آخرین پشتیبان"),
   });
   headerTitleEl = h("span", { class: "header-title" }, "");
-  headerBreadcrumbsEl = h("nav", { class: "header-breadcrumbs", "aria-label": "مسیر صفحه", hidden: true });
+  headerBreadcrumbsEl = h("nav", { class: "header-breadcrumbs", "aria-label": t("مسیر صفحه"), hidden: true });
   tabbarEl = tabbar;
   root.replaceChildren(
     h("header", { class: "app-header" }, backButton, headerTitleEl, headerBreadcrumbsEl, headerBackupPill),
@@ -429,8 +430,8 @@ async function loadAndRun(seq, modulePath, fn) {
     console.error("Route error:", modulePath, err);
     if (seq === routeSeq && view) {
       view.replaceChildren(
-        h("div", { class: "empty" }, "خطا در بارگذاری صفحه. لطفاً دوباره تلاش کنید."),
-        h("button", { type: "button", class: "btn btn-block", onclick: () => route() }, "تلاش مجدد")
+        h("div", { class: "empty" }, t("خطا در بارگذاری صفحه. لطفاً دوباره تلاش کنید.")),
+        h("button", { type: "button", class: "btn btn-block", onclick: () => route() }, t("تلاش مجدد"))
       );
     }
   }
@@ -676,12 +677,12 @@ function route() {
 
 function formatLastBackupShort() {
   const raw = Number(getAppDefaults().last_backup_at);
-  if (!Number.isFinite(raw) || raw <= 0) return "بدون پشتیبان";
+  if (!Number.isFinite(raw) || raw <= 0) return t("بدون پشتیبان");
   const tehran = new Date(raw + 3.5 * 3600 * 1000);
   const iso = tehran.toISOString().slice(0, 10);
   const hm = tehran.toISOString().slice(11, 16);
   const todayTehran = new Date(Date.now() + 3.5 * 3600 * 1000).toISOString().slice(0, 10);
-  if (iso === todayTehran) return "امروز " + toFaDigits(hm);
+  if (iso === todayTehran) return t("امروز ") + toFaDigits(hm);
   return jalaliText(iso) + " — " + toFaDigits(hm);
 }
 
@@ -696,7 +697,7 @@ function updateHeaderBackupPill(isHome) {
     if (show) {
       const killOn = defs.offline_kill_switch === "1";
       headerBackupPill.href = "#/settings";
-      headerBackupPill.textContent = killOn ? "🔌 آفلاین (قطع اینترنت)" : "💻 نسخه محلی";
+      headerBackupPill.textContent = killOn ? t("🔌 آفلاین (قطع اینترنت)") : t("💻 نسخه محلی");
     }
     return;
   }
@@ -710,18 +711,18 @@ function updateHeaderBackupPill(isHome) {
 
 function renderLastBackupBadge() {
   const raw = Number(getAppDefaults().last_backup_at);
-  let text = "هنوز پشتیبانی ثبت نشده است";
+  let text = t("هنوز پشتیبانی ثبت نشده است");
   if (Number.isFinite(raw) && raw > 0) {
     const tehran = new Date(raw + 3.5 * 3600 * 1000);
     const iso = tehran.toISOString().slice(0, 10);
     const hm = tehran.toISOString().slice(11, 16);
-    text = "آخرین پشتیبان: " + jalaliText(iso) + " ساعت " + toFaDigits(hm);
+    text = t("آخرین پشتیبان: ") + jalaliText(iso) + t(" ساعت ") + toFaDigits(hm);
   }
   return h("a", { class: "card quick-row-item", href: "#/backup", style: "margin-bottom:0" },
     h("span", { class: "quick-row-left" },
       iconSpan("💾"),
       h("span", { class: "note", style: "margin:0" }, text)),
-    h("span", { class: "quick-row-arrow" }, "←")
+    h("span", { class: "quick-row-arrow" }, getLang() === "en" ? "→" : "←")
   );
 }
 
@@ -735,28 +736,31 @@ function renderHome(seq) {
   const sectionCards = {
     summary: h("div", { class: "card" },
       h("div", { class: "summary-header" },
-        h("h2", { class: "section-title", style: "margin:0" }, "خلاصه " + curMonthName + " " + toFaDigits(parts[0])),
-        h("a", { class: "summary-link", href: "#/reports" }, "گزارش کامل ←")
+        h("h2", { class: "section-title", style: "margin:0" },
+          getLang() === "en"
+            ? ("Summary — " + (EN_MONTHS[new Date().getMonth()] || "") + " " + new Date().getFullYear())
+            : (t("خلاصه ") + curMonthName + " " + toFaDigits(parts[0]))),
+        h("a", { class: "summary-link", href: "#/reports" }, t("گزارش کامل ←"))
       ),
       summaryBody
     ),
     shortcuts: shortcuts.length > 0
       ? h("div", { class: "card" },
-          h("h2", { class: "section-title" }, "دسترسی سریع"),
+          h("h2", { class: "section-title" }, t("دسترسی سریع")),
           h("div", { class: "quick-list" },
             shortcuts.map((item) =>
               h("a", { class: "quick-row-item", href: item.href },
                 h("span", { class: "quick-row-left" },
                   iconSpan(item.icon),
                   h("span", null, item.label)),
-                h("span", { class: "quick-row-arrow" }, "←")
+                h("span", { class: "quick-row-arrow" }, getLang() === "en" ? "→" : "←")
               )
             )
           )
         )
       : null,
     pending: h("div", { class: "card" },
-      h("h2", { class: "section-title" }, "موارد نیازمند پیگیری"),
+      h("h2", { class: "section-title" }, t("موارد نیازمند پیگیری")),
       pendingBody
     ),
   };
@@ -766,9 +770,9 @@ function renderHome(seq) {
 
   view.replaceChildren(
     h("div", { class: "quick-actions" },
-      h("a", { class: "quick-btn", href: "#/invoices/new/sale" }, iconSpan("🧾"), "+ فاکتور فروش"),
-      h("a", { class: "quick-btn secondary", href: "#/payments/new/in" }, iconSpan("💵"), "+ دریافت وجه"),
-      h("a", { class: "quick-btn secondary", href: "#/expenses/new" }, iconSpan("💸"), "+ ثبت هزینه")
+      h("a", { class: "quick-btn", href: "#/invoices/new/sale" }, iconSpan("🧾"), t("+ فاکتور فروش")),
+      h("a", { class: "quick-btn secondary", href: "#/payments/new/in" }, iconSpan("💵"), t("+ دریافت وجه")),
+      h("a", { class: "quick-btn secondary", href: "#/expenses/new" }, iconSpan("💸"), t("+ ثبت هزینه"))
     ),
     ...orderedWidgets,
     renderLastBackupBadge()
@@ -781,7 +785,7 @@ function renderHome(seq) {
     ]);
     if (seq !== routeSeq) return;
     if (!rep.ok) {
-      summaryBody.textContent = "خلاصه این ماه در دسترس نیست.";
+      summaryBody.textContent = t("خلاصه این ماه در دسترس نیست.");
       return;
     }
     const s = rep.summary;
@@ -791,22 +795,22 @@ function renderHome(seq) {
     summaryBody.replaceWith(
       h("div", { class: "summary-grid" },
         h("div", { class: "summary-kpi" },
-          h("div", { class: "summary-kpi-label" }, "فروش خالص ماه"),
+          h("div", { class: "summary-kpi-label" }, t("فروش خالص ماه")),
           h("div", { class: "summary-kpi-val pos" }, formatMoney(s.netSales))
         ),
         h("div", { class: "summary-kpi" },
-          h("div", { class: "summary-kpi-label" }, "کل هزینه‌های ماه"),
+          h("div", { class: "summary-kpi-label" }, t("کل هزینه‌های ماه")),
           h("div", { class: "summary-kpi-val neg" }, formatMoney(s.expensesTotal))
         ),
         h("div", { class: "summary-kpi" },
-          h("div", { class: "summary-kpi-label" }, "سود تقریبی ماه"),
+          h("div", { class: "summary-kpi-label" }, t("سود تقریبی ماه")),
           h("div", { class: "summary-kpi-val " + profitCls }, formatMoney(s.approxProfit))
         ),
         h("div", { class: "summary-kpi" },
-          h("div", { class: "summary-kpi-label" }, "وضعیت حساب‌ها"),
+          h("div", { class: "summary-kpi-label" }, t("وضعیت حساب‌ها")),
           h("div", { class: "summary-kpi-sub" },
-            h("div", { class: "pos" }, "طلب: " + formatMoney(debtors)),
-            h("div", { class: "neg" }, "بدهی: " + formatMoney(creditors))
+            h("div", { class: "pos" }, t("طلب: ") + formatMoney(debtors)),
+            h("div", { class: "neg" }, t("بدهی: ") + formatMoney(creditors))
           )
         )
       )
@@ -819,28 +823,28 @@ function renderHome(seq) {
 
     const pendingItems = [];
     if (p.unpaidSales > 0) {
-      pendingItems.push(["🔴", toFaDigits(p.unpaidSales) + " فاکتور فروش پرداخت‌نشده", "#/invoices/sale?pay=unpaid"]);
+      pendingItems.push(["🔴", toFaDigits(p.unpaidSales) + t(" فاکتور فروش پرداخت‌نشده"), "#/invoices/sale?pay=unpaid"]);
     }
     if (debtorsCnt > 0) {
-      pendingItems.push(["📥", toFaDigits(debtorsCnt) + " شخص بدهکار", "#/accounts?tab=debtors"]);
+      pendingItems.push(["📥", toFaDigits(debtorsCnt) + t(" شخص بدهکار"), "#/accounts?tab=debtors"]);
     }
     if (creditorsCnt > 0) {
-      pendingItems.push(["📤", toFaDigits(creditorsCnt) + " شخص بستانکار", "#/accounts?tab=creditors"]);
+      pendingItems.push(["📤", toFaDigits(creditorsCnt) + t(" شخص بستانکار"), "#/accounts?tab=creditors"]);
     }
     if (p.unshippedSales > 0) {
-      pendingItems.push(["📦", toFaDigits(p.unshippedSales) + " فاکتور ارسال‌نشده", "#/invoices/shipping?filter=unshipped"]);
+      pendingItems.push(["📦", toFaDigits(p.unshippedSales) + t(" فاکتور ارسال‌نشده"), "#/invoices/shipping?filter=unshipped"]);
     }
     if (p.negStock > 0) {
-      pendingItems.push(["⚠️", toFaDigits(p.negStock) + " کالا با موجودی منفی", "#/stock?level=neg"]);
+      pendingItems.push(["⚠️", toFaDigits(p.negStock) + t(" کالا با موجودی منفی"), "#/stock?level=neg"]);
     }
     if (unpaidEmpCnt > 0) {
-      pendingItems.push(["👷", toFaDigits(unpaidEmpCnt) + " حقوق پرداخت‌نشده", "#/employees"]);
+      pendingItems.push(["👷", toFaDigits(unpaidEmpCnt) + t(" حقوق پرداخت‌نشده"), "#/employees"]);
     }
 
     if (pendingItems.length === 0) {
       pendingBody.replaceWith(
         h("div", { class: "stmt-settled-bar", style: "padding:10px;font-size:13.5px" },
-          "✨ همهٔ کارها انجام شده و مورد معوقه‌ای وجود ندارد!")
+          t("✨ همهٔ کارها انجام شده و مورد معوقه‌ای وجود ندارد!"))
       );
     } else {
       pendingBody.replaceWith(
@@ -850,7 +854,7 @@ function renderHome(seq) {
               h("span", { class: "quick-row-left" },
                 iconSpan(ico),
                 h("span", null, label)),
-              h("span", { class: "quick-row-arrow" }, "←")
+              h("span", { class: "quick-row-arrow" }, getLang() === "en" ? "→" : "←")
             )
           )
         )
@@ -860,52 +864,52 @@ function renderHome(seq) {
 }
 
 function renderMore() {
-  const versionLabel = h("span", { class: "version-badge" }, "نسخه فعلی: …");
+  const versionLabel = h("span", { class: "version-badge" }, t("نسخه فعلی: …"));
   const updateMsg = h("div", { class: "hint", style: "margin-top:8px" });
   const checkBtn = h("button", {
     type: "button",
     class: "btn btn-small",
     onclick: async () => {
       checkBtn.disabled = true;
-      checkBtn.textContent = "در حال بررسی…";
+      checkBtn.textContent = t("در حال بررسی…");
       updateMsg.textContent = "";
       const info = await checkRemoteUpdate(true, true);
       checkBtn.disabled = false;
-      checkBtn.textContent = "بررسی بروزرسانی";
+      checkBtn.textContent = t("بررسی بروزرسانی");
       if (!info) {
-        updateMsg.textContent = "خطا در ارتباط با سرور یا گیت‌هاب.";
+        updateMsg.textContent = t("خطا در ارتباط با سرور یا گیت‌هاب.");
         return;
       }
       if (info.currentVersion) {
-        versionLabel.textContent = "نسخه فعلی: " + toFaDigits(info.currentVersion);
+        versionLabel.textContent = t("نسخه فعلی: ") + toFaDigits(info.currentVersion);
       }
       if (info.offlineBlocked) {
-        updateMsg.textContent = "حالت قطع کامل اینترنت روشن است.";
+        updateMsg.textContent = t("حالت قطع کامل اینترنت روشن است.");
       } else if (info.hasUpdate) {
-        updateMsg.textContent = "نسخه جدید (" + toFaDigits(info.latestVersion) + ") موجود است!";
+        updateMsg.textContent = t("نسخه جدید (") + toFaDigits(info.latestVersion) + t(") موجود است!");
       } else {
-        updateMsg.textContent = "شما از آخرین نسخه استفاده می‌کنید ✅";
+        updateMsg.textContent = t("شما از آخرین نسخه استفاده می‌کنید ✅");
       }
     },
-  }, "بررسی بروزرسانی");
+  }, t("بررسی بروزرسانی"));
 
   api("/api/health").then((r) => {
     if (r && r.ok && r.version) {
-      versionLabel.textContent = "نسخه فعلی: " + toFaDigits(r.version);
+      versionLabel.textContent = t("نسخه فعلی: ") + toFaDigits(r.version);
     }
   }).catch(() => {});
 
   view.replaceChildren(
-    h("h1", { class: "page-title" }, "بیشتر"),
+    h("h1", { class: "page-title" }, t("بیشتر")),
     h("div", { class: "card" },
       h("div", { class: "quick-list" },
-        h("a", { class: "quick-row-item", href: "#/expenses" }, h("span", { class: "quick-row-left" }, iconSpan("💸"), "هزینه‌های عمومی"), h("span", { class: "quick-row-arrow" }, "←")),
-        h("a", { class: "quick-row-item", href: "#/employees" }, h("span", { class: "quick-row-left" }, iconSpan("👷"), "کارکنان و حقوق"), h("span", { class: "quick-row-arrow" }, "←")),
-        h("a", { class: "quick-row-item", href: "#/reports" }, h("span", { class: "quick-row-left" }, iconSpan("📊"), "گزارش‌ها و آمار"), h("span", { class: "quick-row-arrow" }, "←")),
-        h("a", { class: "quick-row-item", href: "#/backup" }, h("span", { class: "quick-row-left" }, iconSpan("💾"), "پشتیبان‌گیری"), h("span", { class: "quick-row-arrow" }, "←")),
-        h("a", { class: "quick-row-item", href: "#/fiscal-close" }, h("span", { class: "quick-row-left" }, iconSpan("🗓️"), "بستن سال مالی و آرشیو"), h("span", { class: "quick-row-arrow" }, "←")),
-        h("a", { class: "quick-row-item", href: "#/data-manage" }, h("span", { class: "quick-row-left" }, iconSpan("🗂️"), "مدیریت اطلاعات"), h("span", { class: "quick-row-arrow" }, "←")),
-        h("a", { class: "quick-row-item", href: "#/settings" }, h("span", { class: "quick-row-left" }, iconSpan("⚙️"), "تنظیمات"), h("span", { class: "quick-row-arrow" }, "←"))
+        h("a", { class: "quick-row-item", href: "#/expenses" }, h("span", { class: "quick-row-left" }, iconSpan("💸"), t("هزینه‌های عمومی")), h("span", { class: "quick-row-arrow" }, getLang() === "en" ? "→" : "←")),
+        h("a", { class: "quick-row-item", href: "#/employees" }, h("span", { class: "quick-row-left" }, iconSpan("👷"), t("کارکنان و حقوق")), h("span", { class: "quick-row-arrow" }, getLang() === "en" ? "→" : "←")),
+        h("a", { class: "quick-row-item", href: "#/reports" }, h("span", { class: "quick-row-left" }, iconSpan("📊"), t("گزارش‌ها و آمار")), h("span", { class: "quick-row-arrow" }, getLang() === "en" ? "→" : "←")),
+        h("a", { class: "quick-row-item", href: "#/backup" }, h("span", { class: "quick-row-left" }, iconSpan("💾"), t("پشتیبان‌گیری")), h("span", { class: "quick-row-arrow" }, getLang() === "en" ? "→" : "←")),
+        h("a", { class: "quick-row-item", href: "#/fiscal-close" }, h("span", { class: "quick-row-left" }, iconSpan("🗓️"), t("بستن سال مالی و آرشیو")), h("span", { class: "quick-row-arrow" }, getLang() === "en" ? "→" : "←")),
+        h("a", { class: "quick-row-item", href: "#/data-manage" }, h("span", { class: "quick-row-left" }, iconSpan("🗂️"), t("مدیریت اطلاعات")), h("span", { class: "quick-row-arrow" }, getLang() === "en" ? "→" : "←")),
+        h("a", { class: "quick-row-item", href: "#/settings" }, h("span", { class: "quick-row-left" }, iconSpan("⚙️"), t("تنظیمات")), h("span", { class: "quick-row-arrow" }, getLang() === "en" ? "→" : "←"))
       )
     ),
     h("div", { class: "card" },
@@ -922,7 +926,7 @@ function renderMore() {
         await api("/api/logout", "POST", {});
         boot();
       },
-    }, "خروج از حساب (" + toFaDigits(username) + ")")
+    }, t("خروج از حساب (") + toFaDigits(username) + ")")
   );
 }
 
@@ -954,11 +958,11 @@ function showUpdateModal(releases, needsReload, latestVersion) {
   };
   backdrop.append(
     h("div", { class: "modal-sheet" },
-      h("h2", { class: "section-title" }, needsReload ? "نسخه جدید لجر آماده است" : "تغییرات نسخه جدید"),
+      h("h2", { class: "section-title" }, needsReload ? t("نسخه جدید لجر آماده است") : t("تغییرات نسخه جدید")),
       h("div", { class: "update-notes-list" },
         ...releases.map((rel) =>
           h("div", { class: "update-release" },
-            h("div", { class: "update-release-title" }, rel.title || ("نسخه " + toFaDigits(rel.version))),
+            h("div", { class: "update-release-title" }, rel.title || (t("نسخه ") + toFaDigits(rel.version))),
             h("ul", null, ...(rel.notes || []).map((n) => h("li", null, n)))
           )
         )
@@ -967,7 +971,7 @@ function showUpdateModal(releases, needsReload, latestVersion) {
         type: "button",
         class: "btn btn-primary btn-block",
         onclick: finish,
-      }, needsReload ? "به‌روزرسانی و بارگذاری مجدد" : "متوجه شدم")
+      }, needsReload ? t("به‌روزرسانی و بارگذاری مجدد") : t("متوجه شدم"))
     )
   );
   document.body.append(backdrop);
@@ -1018,18 +1022,18 @@ function showRemoteUpdateModal(info) {
     backdrop.remove();
   };
 
-  let descText = "نسخه جدید دفتر (" + toFaDigits(info.latestVersion) + ") منتشر شده است (نسخه فعلی شما: " + toFaDigits(info.currentVersion) + ").";
+  let descText = t("نسخه جدید دفتر (") + toFaDigits(info.latestVersion) + t(") منتشر شده است (نسخه فعلی شما: ") + toFaDigits(info.currentVersion) + ").";
   if (platform === "web") {
-    descText += " برای بروزرسانی پنل وب، از ابزار Daftar-Deployer.exe استفاده کنید.";
+    descText += t(" برای بروزرسانی پنل وب، از ابزار Daftar-Deployer.exe استفاده کنید.");
   } else if (platform === "windows") {
-    descText += " می‌توانید نسخه جدید ویندوز را از گیت‌هاب دانلود و جایگزین کنید (اطلاعات شما محفوظ می‌ماند).";
+    descText += t(" می‌توانید نسخه جدید ویندوز را از گیت‌هاب دانلود و جایگزین کنید (اطلاعات شما محفوظ می‌ماند).");
   } else {
-    descText += " می‌توانید نسخه جدید اندروید را از صفحه گیت‌هاب دانلود و نصب کنید.";
+    descText += t(" می‌توانید نسخه جدید اندروید را از صفحه گیت‌هاب دانلود و نصب کنید.");
   }
 
   const releases = Array.isArray(info.releases) && info.releases.length > 0
     ? info.releases
-    : [{ version: info.latestVersion, title: info.latestTitle || ("نسخه " + toFaDigits(info.latestVersion)), notes: [] }];
+    : [{ version: info.latestVersion, title: info.latestTitle || (t("نسخه ") + toFaDigits(info.latestVersion)), notes: [] }];
 
   const actionButtons = [];
   if (platform === "windows" || platform === "android") {
@@ -1041,7 +1045,7 @@ function showRemoteUpdateModal(info) {
           window.open(info.releasesUrl || "https://github.com/leohaghighi/Daftar/releases/latest", "_blank", "noopener");
           dismiss();
         },
-      }, "دانلود نسخه جدید از گیت‌هاب")
+      }, t("دانلود نسخه جدید از گیت‌هاب"))
     );
   }
   actionButtons.push(
@@ -1050,17 +1054,17 @@ function showRemoteUpdateModal(info) {
       class: platform === "web" ? "btn btn-primary btn-block" : "btn btn-block",
       style: platform === "web" ? "" : "margin-top:8px",
       onclick: dismiss,
-    }, platform === "web" ? "متوجه شدم" : "بعداً")
+    }, platform === "web" ? t("متوجه شدم") : t("بعداً"))
   );
 
   backdrop.append(
     h("div", { class: "modal-sheet" },
-      h("h2", { class: "section-title" }, "نسخه جدید آماده است"),
+      h("h2", { class: "section-title" }, t("نسخه جدید آماده است")),
       h("p", { class: "hint", style: "margin-top:0" }, descText),
       h("div", { class: "update-notes-list" },
         ...releases.map((rel) =>
           h("div", { class: "update-release" },
-            h("div", { class: "update-release-title" }, rel.title || ("نسخه " + toFaDigits(rel.version))),
+            h("div", { class: "update-release-title" }, rel.title || (t("نسخه ") + toFaDigits(rel.version))),
             h("ul", null, ...(rel.notes || []).map((n) => h("li", null, n)))
           )
         )

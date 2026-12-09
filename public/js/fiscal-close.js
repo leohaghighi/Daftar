@@ -8,9 +8,7 @@
 //            without modifying any live transactions, parties, or stock.
 
 import { api } from "./api.js";
-import {
-  h, toFaDigits, formatNumber, formatMoney, parseMoneyInput, currencyLabel, errorText, toast,
-} from "./util.js";
+import { h, toFaDigits, formatNumber, formatMoney, parseMoneyInput, currencyLabel, errorText, toast, t } from "./util.js";
 import { isoToJalaliParts, todayIso } from "./jalali.js";
 
 function currentJalaliYear() {
@@ -20,23 +18,23 @@ function currentJalaliYear() {
 
 export function renderFiscalClose(view) {
   view.replaceChildren(
-    h("h1", { class: "page-title" }, "بستن سال مالی و آرشیو گزارش‌ها"),
+    h("h1", { class: "page-title" }, t("بستن سال مالی و آرشیو گزارش‌ها")),
     h("div", { class: "card" },
-      h("h2", { class: "section-title", style: "color:var(--bad)" }, "⚠️ بخش حساس بستن سال مالی"),
+      h("h2", { class: "section-title", style: "color:var(--bad)" }, t("⚠️ بخش حساس بستن سال مالی")),
       h("p", { class: "note" },
-        "در این صفحه می‌توانید سال مالی گذشته را ببندید تا اطلاعات خام قدیمی پاک شوند و برنامه سبک بماند، در حالی که مانده‌حساب اشخاص، موجودی انبار و گزارش‌های ماهانه حفظ می‌شوند."),
+        t("در این صفحه می‌توانید سال مالی گذشته را ببندید تا اطلاعات خام قدیمی پاک شوند و برنامه سبک بماند، در حالی که مانده‌حساب اشخاص، موجودی انبار و گزارش‌های ماهانه حفظ می‌شوند.")),
       h("p", { class: "note" },
-        "همچنین می‌توانید از فایل پشتیبان چندساله (بدون تغییر در اطلاعات فعلی برنامه) گزارش‌های ماهانهٔ سال‌های قبل را بسازید."),
+        t("همچنین می‌توانید از فایل پشتیبان چندساله (بدون تغییر در اطلاعات فعلی برنامه) گزارش‌های ماهانهٔ سال‌های قبل را بسازید.")),
       h("div", { class: "btn-row", style: "margin-bottom:8px" },
-        h("a", { class: "btn btn-small", href: "#/backup" }, "💾 رفتن به صفحهٔ پشتیبان‌گیری")
+        h("a", { class: "btn btn-small", href: "#/backup" }, t("💾 رفتن به صفحهٔ پشتیبان‌گیری"))
       ),
       h("div", { class: "btn-row" },
         h("button", {
           type: "button",
           class: "btn btn-danger",
           onclick: () => openFiscalScreen(view),
-        }, "متوجه شدم، ادامه"),
-        h("a", { class: "btn", href: "#/more" }, "بازگشت")
+        }, t("متوجه شدم، ادامه")),
+        h("a", { class: "btn", href: "#/more" }, t("بازگشت"))
       )
     )
   );
@@ -50,8 +48,8 @@ function openFiscalScreen(view) {
   function drawTabs() {
     tabBar.replaceChildren(
       ...[
-        ["close", "بستن سال مالی"],
-        ["import", "گزارش‌سازی از بکاپ"],
+        ["close", t("بستن سال مالی")],
+        ["import", t("گزارش‌سازی از بکاپ")],
       ].map(([id, label]) =>
         h("button", {
           type: "button",
@@ -82,10 +80,10 @@ function openFiscalScreen(view) {
       type: "text",
       inputmode: "numeric",
       autocomplete: "off",
-      placeholder: "مثلاً ۵٬۰۰۰",
-      value: "۵٬۰۰۰",
+      placeholder: t("مثلاً ۵٬۰۰۰"),
+      value: t("۵٬۰۰۰"),
     });
-    const previewBtn = h("button", { type: "button", class: "btn btn-primary btn-block" }, "بررسی و پیش‌نمایش بستن سال");
+    const previewBtn = h("button", { type: "button", class: "btn btn-primary btn-block" }, t("بررسی و پیش‌نمایش بستن سال"));
     const previewBox = h("div");
 
     previewBtn.addEventListener("click", async () => {
@@ -96,7 +94,7 @@ function openFiscalScreen(view) {
         return;
       }
       previewBtn.disabled = true;
-      previewBox.replaceChildren(h("div", { class: "empty" }, "در حال بررسی اطلاعات سال " + toFaDigits(year) + "…"));
+      previewBox.replaceChildren(h("div", { class: "empty" }, t("در حال بررسی اطلاعات سال ") + toFaDigits(year) + "…"));
       const res = await api("/api/fiscal/preview?year=" + year + "&roundThreshold=" + parsedRound);
       previewBtn.disabled = false;
       if (!res.ok) {
@@ -110,18 +108,18 @@ function openFiscalScreen(view) {
         type: "button",
         class: "btn btn-danger btn-block",
         disabled: totalToDelete === 0,
-      }, "بستن قطعی سال " + toFaDigits(year) + " و سبک‌سازی دیتابیس");
+      }, t("بستن قطعی سال ") + toFaDigits(year) + t(" و سبک‌سازی دیتابیس"));
 
       executeBtn.addEventListener("click", () => {
         const backdrop = h("div", { class: "modal-backdrop" });
         const closeModal = () => backdrop.remove();
         backdrop.addEventListener("click", (e) => { if (e.target === backdrop) closeModal(); });
-        const confirmBtn = h("button", { type: "button", class: "btn btn-danger" }, "بله، سال مالی بسته شود");
-        const backupFirstBtn = h("button", { type: "button", class: "btn btn-primary" }, "💾 دانلود بکاپ کامل (پیشنهادی)");
-        const modalMsg = h("div", { class: "note", style: "color:var(--bad);margin-bottom:8px" }, "⚠️ هشدار: این عملیات غیرقابل بازگشت است. اکیداً توصیه می‌شود قبل از بستن سال مالی، حتماً یک فایل پشتیبان دانلود کنید.");
+        const confirmBtn = h("button", { type: "button", class: "btn btn-danger" }, t("بله، سال مالی بسته شود"));
+        const backupFirstBtn = h("button", { type: "button", class: "btn btn-primary" }, t("💾 دانلود بکاپ کامل (پیشنهادی)"));
+        const modalMsg = h("div", { class: "note", style: "color:var(--bad);margin-bottom:8px" }, t("⚠️ هشدار: این عملیات غیرقابل بازگشت است. اکیداً توصیه می‌شود قبل از بستن سال مالی، حتماً یک فایل پشتیبان دانلود کنید."));
         backupFirstBtn.addEventListener("click", async () => {
           backupFirstBtn.disabled = true;
-          modalMsg.textContent = "در حال ساخت و دانلود فایل بکاپ…";
+          modalMsg.textContent = t("در حال ساخت و دانلود فایل بکاپ…");
           try {
             const res = await fetch("/api/backup", { credentials: "same-origin" });
             if (!res.ok) throw new Error("backup_failed");
@@ -132,12 +130,12 @@ function openFiscalScreen(view) {
             a.click();
             a.remove();
             setTimeout(() => URL.revokeObjectURL(url), 60000);
-            backupFirstBtn.textContent = "✓ بکاپ دانلود شد";
+            backupFirstBtn.textContent = t("✓ بکاپ دانلود شد");
             modalMsg.style.color = "var(--ok)";
-            modalMsg.textContent = "بکاپ آماده و دانلود شد. حالا می‌توانید سال مالی را ببندید.";
+            modalMsg.textContent = t("بکاپ آماده و دانلود شد. حالا می‌توانید سال مالی را ببندید.");
           } catch {
             backupFirstBtn.disabled = false;
-            modalMsg.textContent = "خطا در دریافت بکاپ. دوباره تلاش کنید.";
+            modalMsg.textContent = t("خطا در دریافت بکاپ. دوباره تلاش کنید.");
           }
         });
         confirmBtn.addEventListener("click", async () => {
@@ -146,25 +144,25 @@ function openFiscalScreen(view) {
           confirmBtn.disabled = false;
           if (!r.ok) { toast(errorText(r.error) + (r.detail ? " (" + r.detail + ")" : "")); return; }
           closeModal();
-          toast("سال مالی " + toFaDigits(year) + " با موفقیت بسته شد");
+          toast("سال مالی " + toFaDigits(year) + t(" با موفقیت بسته شد"));
           previewBox.replaceChildren(
             h("div", { class: "card" },
               h("div", { class: "stmt-settled-bar", style: "padding:10px;font-size:14px" },
-                "✓ سال " + toFaDigits(year) + " بسته شد (" + toFaDigits(r.archivedMonths) + " ماه آرشیو و " + toFaDigits(r.roundedCount) + " ماندهٔ کوچک صفر شد)."),
-              h("a", { class: "btn btn-block", href: "#/reports" }, "مشاهدهٔ گزارش‌های آرشیوشده")
+                t("✓ سال ") + toFaDigits(year) + t(" بسته شد (") + toFaDigits(r.archivedMonths) + t(" ماه آرشیو و ") + toFaDigits(r.roundedCount) + t(" ماندهٔ کوچک صفر شد).")),
+              h("a", { class: "btn btn-block", href: "#/reports" }, t("مشاهدهٔ گزارش‌های آرشیوشده"))
             )
           );
         });
         backdrop.append(
           h("div", { class: "modal-sheet" },
-            h("h2", { class: "section-title", style: "color:var(--bad)" }, "بستن سال مالی " + toFaDigits(year) + "؟"),
+            h("h2", { class: "section-title", style: "color:var(--bad)" }, t("بستن سال مالی ") + toFaDigits(year) + t("؟")),
             h("p", { class: "note", style: "color:var(--bad)" },
-              "با تأیید، فاکتورها و تراکنش‌های تا پایان سال " + toFaDigits(year) + " به خلاصهٔ ماهانه و ماندهٔ اول دوره تبدیل و ردیف‌های خام آن‌ها پاک می‌شوند."),
+              t("با تأیید، فاکتورها و تراکنش‌های تا پایان سال ") + toFaDigits(year) + t(" به خلاصهٔ ماهانه و ماندهٔ اول دوره تبدیل و ردیف‌های خام آن‌ها پاک می‌شوند.")),
             modalMsg,
             h("div", { class: "btn-row" },
               backupFirstBtn,
               confirmBtn,
-              h("button", { type: "button", class: "btn", onclick: closeModal }, "انصراف"))
+              h("button", { type: "button", class: "btn", onclick: closeModal }, t("انصراف")))
           )
         );
         document.body.append(backdrop);
@@ -172,21 +170,21 @@ function openFiscalScreen(view) {
 
       previewBox.replaceChildren(
         h("div", { class: "card" },
-          h("h2", { class: "section-title" }, "پیش‌نمایش بستن تا پایان سال " + toFaDigits(year)),
+          h("h2", { class: "section-title" }, t("پیش‌نمایش بستن تا پایان سال ") + toFaDigits(year)),
           res.unshippedSales > 0
             ? h("p", { class: "note", style: "color:var(--bad)" },
-                "⚠️ توجه: هنوز " + toFaDigits(res.unshippedSales) + " فاکتور فروش ارسال‌نشده تا پایان این سال وجود دارد.")
+                t("⚠️ توجه: هنوز ") + toFaDigits(res.unshippedSales) + t(" فاکتور فروش ارسال‌نشده تا پایان این سال وجود دارد."))
             : null,
-          h("div", { class: "kv" }, h("span", { class: "k" }, "فاکتورهای انتقالی به آرشیو"), h("span", null, formatNumber(c.invoices))),
-          h("div", { class: "kv" }, h("span", { class: "k" }, "دریافت/پرداخت‌ها و مرجوعی"), h("span", null, formatNumber(c.payments + c.returns))),
-          h("div", { class: "kv" }, h("span", { class: "k" }, "هزینه‌ها و حقوق"), h("span", null, formatNumber(c.expenses + c.payrollMonths + c.payrollPayments))),
-          h("div", { class: "kv" }, h("span", { class: "k" }, "تراکنش‌های انبار تجمیع‌شونده"), h("span", null, formatNumber(c.stockMovements))),
-          h("div", { class: "kv" }, h("span", { class: "k" }, "اشخاص با ماندهٔ انتقالی"), h("span", null, formatNumber(res.carriedPartiesCount) + " نفر")),
-          h("div", { class: "kv" }, h("span", { class: "k" }, "اقلام با موجودی اول دوره"), h("span", null, formatNumber(res.stockVariantsCount) + " قلم")),
+          h("div", { class: "kv" }, h("span", { class: "k" }, t("فاکتورهای انتقالی به آرشیو")), h("span", null, formatNumber(c.invoices))),
+          h("div", { class: "kv" }, h("span", { class: "k" }, t("دریافت/پرداخت‌ها و مرجوعی")), h("span", null, formatNumber(c.payments + c.returns))),
+          h("div", { class: "kv" }, h("span", { class: "k" }, t("هزینه‌ها و حقوق")), h("span", null, formatNumber(c.expenses + c.payrollMonths + c.payrollPayments))),
+          h("div", { class: "kv" }, h("span", { class: "k" }, t("تراکنش‌های انبار تجمیع‌شونده")), h("span", null, formatNumber(c.stockMovements))),
+          h("div", { class: "kv" }, h("span", { class: "k" }, t("اشخاص با ماندهٔ انتقالی")), h("span", null, formatNumber(res.carriedPartiesCount) + t(" نفر"))),
+          h("div", { class: "kv" }, h("span", { class: "k" }, t("اقلام با موجودی اول دوره")), h("span", null, formatNumber(res.stockVariantsCount) + t(" قلم"))),
           res.roundedParties.length > 0
             ? h("div", { style: "margin-top:10px" },
                 h("div", { class: "hint", style: "font-weight:700;margin-bottom:4px" },
-                  "مانده‌های کوچکی که به صفر رند می‌شوند (" + toFaDigits(res.roundedParties.length) + " نفر):"),
+                  t("مانده‌های کوچکی که به صفر رند می‌شوند (") + toFaDigits(res.roundedParties.length) + t(" نفر):")),
                 ...res.roundedParties.map((p) =>
                   h("div", { class: "kv" },
                     h("span", null, toFaDigits(p.name)),
@@ -194,7 +192,7 @@ function openFiscalScreen(view) {
                 ))
             : null,
           totalToDelete === 0
-            ? h("p", { class: "note" }, "تراکنشی تا پایان این سال برای بستن وجود ندارد.")
+            ? h("p", { class: "note" }, t("تراکنشی تا پایان این سال برای بستن وجود ندارد."))
             : executeBtn
         )
       );
@@ -202,11 +200,11 @@ function openFiscalScreen(view) {
 
     contentBox.replaceChildren(
       h("div", { class: "card" },
-        h("label", { style: "margin-top:0" }, "بستن تمام اطلاعات تا پایان سال جلالی"),
+        h("label", { style: "margin-top:0" }, t("بستن تمام اطلاعات تا پایان سال جلالی")),
         yearSelect,
-        h("label", null, "رند کردن مانده‌های کوچک به صفر (" + currencyLabel() + ")"),
+        h("label", null, t("رند کردن مانده‌های کوچک به صفر (") + currencyLabel() + ")"),
         roundInput,
-        h("div", { class: "hint" }, "اگر بدهکاری یا بستانکاری شخصی کمتر یا مساوی این مبلغ باشد، در سال جدید صفر می‌شود (مثلاً ۲۵۰۰ تومان بدهی نادیده گرفته شود). برای غیرفعال کردن ۰ بگذارید."),
+        h("div", { class: "hint" }, t("اگر بدهکاری یا بستانکاری شخصی کمتر یا مساوی این مبلغ باشد، در سال جدید صفر می‌شود (مثلاً ۲۵۰۰ تومان بدهی نادیده گرفته شود). برای غیرفعال کردن ۰ بگذارید.")),
         previewBtn
       ),
       previewBox
@@ -217,10 +215,10 @@ function openFiscalScreen(view) {
     const fileInput = h("input", { type: "file", accept: ".json,application/json" });
     const msg = h("div", { class: "msg" });
     const yearsBox = h("div");
-    const importBtn = h("button", { type: "button", class: "btn btn-primary btn-block", disabled: true }, "ساخت گزارش‌های ماهانه برای سال‌های انتخاب‌شده");
+    const importBtn = h("button", { type: "button", class: "btn btn-primary btn-block", disabled: true }, t("ساخت گزارش‌های ماهانه برای سال‌های انتخاب‌شده"));
     const optionsBox = h("div", { hidden: true, style: "margin-top:12px" },
       yearsBox,
-      h("p", { class: "hint" }, "این کار فقط خلاصهٔ ماهانهٔ گزارش‌ها را می‌سازد و هیچ تغییری در فاکتورها، موجودی یا حساب‌های فعلی برنامه نمی‌دهد."),
+      h("p", { class: "hint" }, t("این کار فقط خلاصهٔ ماهانهٔ گزارش‌ها را می‌سازد و هیچ تغییری در فاکتورها، موجودی یا حساب‌های فعلی برنامه نمی‌دهد.")),
       importBtn
     );
 
@@ -286,7 +284,7 @@ function openFiscalScreen(view) {
         if (inv.type === "sale") {
           b.gross_sales += inv.total || 0;
           if (inv.party_id) {
-            const cname = partyNameById.get(inv.party_id) || "نامشخص";
+            const cname = partyNameById.get(inv.party_id) || t("نامشخص");
             const cur = b.custMap.get(inv.party_id) || { party_id: inv.party_id, name: cname, net_sales: 0 };
             cur.net_sales += inv.total || 0;
             b.custMap.set(inv.party_id, cur);
@@ -304,7 +302,7 @@ function openFiscalScreen(view) {
         const cur = b.prodMap.get(pk) || {
           product_name: it.product_name,
           variant_name: it.variant_name || "",
-          unit: it.unit || "عدد",
+          unit: it.unit || t("عدد"),
           qty_milli: 0,
           amount_total: 0,
         };
@@ -374,11 +372,11 @@ function openFiscalScreen(view) {
     function drawYearsList() {
       importBtn.disabled = selectedYears.size === 0;
       if (availableYears.length === 0) {
-        yearsBox.replaceChildren(h("div", { class: "hint" }, "تراکنشی در این فایل پیدا نشد."));
+        yearsBox.replaceChildren(h("div", { class: "hint" }, t("تراکنشی در این فایل پیدا نشد.")));
         return;
       }
       yearsBox.replaceChildren(
-        h("div", { class: "hint", style: "margin-bottom:6px;font-weight:700" }, "سال‌های موجود در بکاپ را انتخاب کنید:"),
+        h("div", { class: "hint", style: "margin-bottom:6px;font-weight:700" }, t("سال‌های موجود در بکاپ را انتخاب کنید:")),
         ...availableYears.map(({ year, count }) => {
           const cb = h("input", {
             type: "checkbox",
@@ -389,7 +387,7 @@ function openFiscalScreen(view) {
               importBtn.disabled = selectedYears.size === 0;
             },
           });
-          return h("label", { class: "check-row" }, cb, "سال " + toFaDigits(year) + " (" + formatNumber(count) + " سند)");
+          return h("label", { class: "check-row" }, cb, t("سال ") + toFaDigits(year) + " (" + formatNumber(count) + t(" سند)"));
         })
       );
     }
@@ -430,12 +428,12 @@ function openFiscalScreen(view) {
       const months = computeMonthlyArchivesFromBackup(tables, selectedYears);
       if (months.length === 0) {
         msg.className = "msg bad";
-        msg.textContent = "داده‌ای برای سال‌های انتخاب‌شده پیدا نشد.";
+        msg.textContent = t("داده‌ای برای سال‌های انتخاب‌شده پیدا نشد.");
         return;
       }
       importBtn.disabled = true;
       msg.className = "msg ok";
-      msg.textContent = "در حال ذخیرهٔ گزارش‌های ماهانه…";
+      msg.textContent = t("در حال ذخیرهٔ گزارش‌های ماهانه…");
       const res = await api("/api/fiscal/import-archives", "POST", { months });
       importBtn.disabled = false;
       if (!res.ok) {
@@ -444,15 +442,15 @@ function openFiscalScreen(view) {
         return;
       }
       msg.className = "msg ok";
-      msg.textContent = "✓ گزارش " + toFaDigits(res.count) + " ماه ذخیره شد و اکنون در بخش «گزارش‌ها» قابل مشاهده است.";
+      msg.textContent = t("✓ گزارش ") + toFaDigits(res.count) + t(" ماه ذخیره شد و اکنون در بخش «گزارش‌ها» قابل مشاهده است.");
       toast("گزارش‌های سال‌های قبل ساخته شد");
     });
 
     contentBox.replaceChildren(
       h("div", { class: "card" },
-        h("h2", { class: "section-title" }, "ساخت گزارش از فایل پشتیبان چندساله"),
+        h("h2", { class: "section-title" }, t("ساخت گزارش از فایل پشتیبان چندساله")),
         h("p", { class: "note" },
-          "فایل پشتیبان (.json) سال‌های گذشته را انتخاب کنید تا گزارش‌های ماهانه، سود، دریافتی‌ها و مشتریان/کالاهای برتر بدون تغییر در اطلاعات فعلی برنامه ساخته شوند."),
+          t("فایل پشتیبان (.json) سال‌های گذشته را انتخاب کنید تا گزارش‌های ماهانه، سود، دریافتی‌ها و مشتریان/کالاهای برتر بدون تغییر در اطلاعات فعلی برنامه ساخته شوند.")),
         fileInput,
         optionsBox,
         msg
@@ -468,8 +466,8 @@ function openFiscalScreen(view) {
   view.replaceChildren(
     tabBar,
     h("div", { class: "summary-header", style: "margin-bottom:8px" },
-      h("h1", { class: "page-title", style: "margin:0" }, "بستن سال مالی و آرشیو"),
-      h("a", { class: "btn btn-small", href: "#/backup" }, "💾 پشتیبان‌گیری")
+      h("h1", { class: "page-title", style: "margin:0" }, t("بستن سال مالی و آرشیو")),
+      h("a", { class: "btn btn-small", href: "#/backup" }, t("💾 پشتیبان‌گیری"))
     ),
     contentBox
   );

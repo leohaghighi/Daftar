@@ -4,14 +4,14 @@
 // detail with "void" (#/payments/ID).
 
 import { api } from "./api.js";
-import { h, toFaDigits, jalaliText, formatMoney, formatAmount, parseMoneyInput, currencyLabel, balanceText, errorText, toast, renderSubnav, getAppDefaults, skeletonList, confirmModal } from "./util.js";
+import { h, toFaDigits, jalaliText, formatMoney, formatAmount, parseMoneyInput, currencyLabel, balanceText, errorText, toast, renderSubnav, getAppDefaults, skeletonList, t, confirmModal } from "./util.js";
 import { todayIso } from "./jalali.js";
 import { createDateField } from "./datepicker.js";
 import { METHOD_LABEL, invoiceRefText } from "./account-text.js";
 import { createPartyPicker, PICK_ERROR } from "./party-picker.js";
 import { moneyWords } from "./money-hint.js";
 
-const DIR_TITLE = { in: "دریافت از", out: "پرداخت به" };
+const DIR_TITLE = { in: t("دریافت از"), out: t("پرداخت به") };
 
 
 // ---------------------------------------------------------------------------
@@ -20,7 +20,7 @@ const DIR_TITLE = { in: "دریافت از", out: "پرداخت به" };
 export function renderPaymentList(view) {
   const state = { direction: "" };
   const listBox = h("div", { class: "list" });
-  const defs = [["", "همه"], ["in", "دریافتی‌ها"], ["out", "پرداختی‌ها"]];
+  const defs = [["", t("همه")], ["in", t("دریافتی‌ها")], ["out", t("پرداختی‌ها")]];
   const chips = defs.map(([dir, label]) =>
     h("button", {
       type: "button", class: "chip" + (dir === state.direction ? " active" : ""),
@@ -32,14 +32,14 @@ export function renderPaymentList(view) {
     }, label));
 
   view.replaceChildren(
-    renderSubnav([["accounts", "#/accounts", "بدهکار و بستانکار"], ["parties", "#/parties", "اشخاص"], ["payments", "#/payments", "دریافت و پرداخت"]], "payments"),
-    h("h1", { class: "page-title" }, "دریافت و پرداخت"),
+    renderSubnav([["accounts", "#/accounts", t("بدهکار و بستانکار")], ["parties", "#/parties", t("اشخاص")], ["payments", "#/payments", t("دریافت و پرداخت")]], "payments"),
+    h("h1", { class: "page-title" }, t("دریافت و پرداخت")),
     h("div", { class: "btn-row" },
-      h("a", { class: "btn btn-primary", href: "#/payments/new/in" }, "+ ثبت دریافت"),
-      h("a", { class: "btn btn-primary", href: "#/payments/new/out" }, "+ ثبت پرداخت")),
+      h("a", { class: "btn btn-primary", href: "#/payments/new/in" }, t("+ ثبت دریافت")),
+      h("a", { class: "btn btn-primary", href: "#/payments/new/out" }, t("+ ثبت پرداخت"))),
     h("div", { class: "chips", style: "margin-top:12px" }, chips),
     listBox,
-    h("a", { class: "btn btn-block", href: "#/accounts" }, "بدهکاران و بستانکاران")
+    h("a", { class: "btn btn-block", href: "#/accounts" }, t("بدهکاران و بستانکاران"))
   );
 
   async function load() {
@@ -50,7 +50,7 @@ export function renderPaymentList(view) {
       return;
     }
     if (res.payments.length === 0) {
-      listBox.replaceChildren(h("div", { class: "empty" }, "هنوز پرداختی ثبت نشده است."));
+      listBox.replaceChildren(h("div", { class: "empty" }, t("هنوز پرداختی ثبت نشده است.")));
       return;
     }
     listBox.replaceChildren(...res.payments.map(paymentCard));
@@ -69,7 +69,7 @@ function paymentCard(y) {
     ),
     h("div", { class: "item-side" },
       h("span", { class: y.direction === "in" ? "pay-in" : "pay-out" }, formatMoney(y.amount)),
-      isVoid ? h("div", null, h("span", { class: "badge void" }, "باطل")) : null)
+      isVoid ? h("div", null, h("span", { class: "badge void" }, t("باطل"))) : null)
   );
 }
 
@@ -77,7 +77,7 @@ function paymentCard(y) {
 // New payment form. direction: "in" | "out". params: { party, invoice } (numbers or undefined)
 // ---------------------------------------------------------------------------
 export async function renderPaymentForm(view, direction, params = {}) {
-  view.replaceChildren(h("div", { class: "empty" }, "در حال بارگذاری…"));
+  view.replaceChildren(h("div", { class: "empty" }, t("در حال بارگذاری…")));
   let partiesRes;
   try {
     partiesRes = await api("/api/parties");
@@ -86,16 +86,16 @@ export async function renderPaymentForm(view, direction, params = {}) {
   }
   if (!partiesRes.ok) {
     view.replaceChildren(h("div", { class: "empty" }, errorText(partiesRes.error)),
-      h("a", { class: "btn btn-block", href: "#/payments" }, "بازگشت"));
+      h("a", { class: "btn btn-block", href: "#/payments" }, t("بازگشت")));
     return;
   }
   const parties = partiesRes.parties;
   if (parties.length === 0) {
     view.replaceChildren(
-      h("h1", { class: "page-title" }, direction === "in" ? "ثبت دریافت" : "ثبت پرداخت"),
-      h("div", { class: "card" }, h("p", null, "ابتدا باید یک شخص ثبت کنید. "),
-        h("a", { class: "btn btn-small", href: "#/parties/new" }, "+ شخص جدید")),
-      h("a", { class: "btn btn-block", href: "#/payments" }, "بازگشت"));
+      h("h1", { class: "page-title" }, direction === "in" ? t("ثبت دریافت") : t("ثبت پرداخت")),
+      h("div", { class: "card" }, h("p", null, t("ابتدا باید یک شخص ثبت کنید. ")),
+        h("a", { class: "btn btn-small", href: "#/parties/new" }, t("+ شخص جدید"))),
+      h("a", { class: "btn btn-block", href: "#/payments" }, t("بازگشت")));
     return;
   }
 
@@ -109,14 +109,14 @@ export async function renderPaymentForm(view, direction, params = {}) {
   });
 
   const balanceBox = h("div", { class: "hint" });
-  const invoiceSelect = h("select", null, h("option", { value: "" }, "— بدون اتصال به فاکتور —"));
+  const invoiceSelect = h("select", null, h("option", { value: "" }, t("— بدون اتصال به فاکتور —")));
   const dateField = createDateField(todayIso());
-  const amountInput = h("input", { type: "text", inputmode: "numeric", autocomplete: "off", placeholder: "۰" });
+  const amountInput = h("input", { type: "text", inputmode: "numeric", autocomplete: "off", placeholder: t("۰") });
   const amountWords = moneyWords(amountInput);
   const noteInput = h("textarea", null, "");
   const msg = h("div", { class: "msg bad" });
   const saveButton = h("button", { type: "submit", class: "btn btn-primary btn-block" },
-    direction === "in" ? "ثبت دریافت" : "ثبت پرداخت");
+    direction === "in" ? t("ثبت دریافت") : t("ثبت پرداخت"));
 
   let method = getAppDefaults().default_payment_method || "cash";
   const methodChips = {};
@@ -139,27 +139,27 @@ export async function renderPaymentForm(view, direction, params = {}) {
     loadToken++; // ignore any answer still on its way
     balanceBox.textContent = "";
     openInvoices = [];
-    invoiceSelect.replaceChildren(h("option", { value: "" }, "— بدون اتصال به فاکتور —"));
+    invoiceSelect.replaceChildren(h("option", { value: "" }, t("— بدون اتصال به فاکتور —")));
   }
 
   async function loadParty(preselectInvoice) {
     const mine = ++loadToken;
-    balanceBox.textContent = "در حال بارگذاری مانده…";
-    invoiceSelect.replaceChildren(h("option", { value: "" }, "— بدون اتصال به فاکتور —"));
+    balanceBox.textContent = t("در حال بارگذاری مانده…");
+    invoiceSelect.replaceChildren(h("option", { value: "" }, t("— بدون اتصال به فاکتور —")));
     const res = await api("/api/accounts/" + picker.getSelected().id);
     if (mine !== loadToken) return;
     if (!res.ok) {
       balanceBox.textContent = errorText(res.error);
       return;
     }
-    balanceBox.textContent = "مانده فعلی حساب: " + balanceText(res.balance);
+    balanceBox.textContent = t("مانده فعلی حساب: ") + balanceText(res.balance);
     const wantType = direction === "in" ? "sale" : "purchase";
     openInvoices = res.entries
       .filter((e) => e.kind === "invoice" && e.type === wantType && e.paid < e.total) // fully paid ones are hidden
       .map((e) => ({
         id: e.id, remaining: e.total - e.paid,
         label: invoiceRefText(e) + " — " + formatMoney(e.total) +
-          (e.paid > 0 ? " (پرداخت‌شده: " + formatMoney(e.paid) + ")" : ""),
+          (e.paid > 0 ? t(" (پرداخت‌شده: ") + formatMoney(e.paid) + ")" : ""),
       }))
       .reverse();
     for (const inv of openInvoices) invoiceSelect.append(h("option", { value: inv.id }, inv.label));
@@ -184,14 +184,14 @@ export async function renderPaymentForm(view, direction, params = {}) {
   });
 
   const form = h("form", { class: "card", autocomplete: "off" },
-    h("label", null, direction === "in" ? "دریافت از" : "پرداخت به"),
+    h("label", null, direction === "in" ? t("دریافت از") : t("پرداخت به")),
     picker.el, balanceBox,
-    h("label", null, "تاریخ"), dateField.el,
-    h("label", null, "مبلغ (" + currencyLabel() + ")"), amountInput, amountWords,
-    h("label", null, "روش"), methodBox,
-    h("label", null, "مربوط به فاکتور (اختیاری)"), invoiceSelect,
-    h("div", { class: "hint" }, "اگر اتصال نمی‌خواهید، خالی بگذارید و در توضیحات بنویسید."),
-    h("label", null, "توضیحات (اختیاری)"), noteInput,
+    h("label", null, t("تاریخ")), dateField.el,
+    h("label", null, t("مبلغ (") + currencyLabel() + ")"), amountInput, amountWords,
+    h("label", null, t("روش")), methodBox,
+    h("label", null, t("مربوط به فاکتور (اختیاری)")), invoiceSelect,
+    h("div", { class: "hint" }, t("اگر اتصال نمی‌خواهید، خالی بگذارید و در توضیحات بنویسید.")),
+    h("label", null, t("توضیحات (اختیاری)")), noteInput,
     saveButton, msg);
 
   form.addEventListener("submit", async (e) => {
@@ -216,7 +216,7 @@ export async function renderPaymentForm(view, direction, params = {}) {
     };
     saveButton.disabled = true;
     msg.className = "msg ok";
-    msg.textContent = "لطفاً صبر کنید…";
+    msg.textContent = t("لطفاً صبر کنید…");
     const res = await api("/api/payments", "POST", payload);
     saveButton.disabled = false;
     if (!res.ok) {
@@ -224,14 +224,14 @@ export async function renderPaymentForm(view, direction, params = {}) {
       msg.textContent = errorText(res.error);
       return;
     }
-    toast(direction === "in" ? "دریافت ثبت شد" : "پرداخت ثبت شد");
+    toast(direction === "in" ? t("دریافت ثبت شد") : t("پرداخت ثبت شد"));
     location.hash = "#/accounts/" + payload.partyId;
   });
 
   view.replaceChildren(
-    h("h1", { class: "page-title" }, direction === "in" ? "ثبت دریافت" : "ثبت پرداخت"),
+    h("h1", { class: "page-title" }, direction === "in" ? t("ثبت دریافت") : t("ثبت پرداخت")),
     form,
-    h("a", { class: "btn btn-block", href: "#/payments" }, "انصراف"));
+    h("a", { class: "btn btn-block", href: "#/payments" }, t("انصراف")));
   const pre = params && params.party ? sorted.find((p) => p.id === params.party) : null;
   if (pre) {
     picker.setParty(pre, false);
@@ -243,11 +243,11 @@ export async function renderPaymentForm(view, direction, params = {}) {
 // Detail (with void)
 // ---------------------------------------------------------------------------
 export async function renderPaymentDetail(view, id) {
-  view.replaceChildren(h("div", { class: "empty" }, "در حال بارگذاری…"));
+  view.replaceChildren(h("div", { class: "empty" }, t("در حال بارگذاری…")));
   const res = await api("/api/payments/" + id);
   if (!res.ok) {
     view.replaceChildren(h("div", { class: "empty" }, errorText(res.error)),
-      h("a", { class: "btn btn-block", href: "#/payments" }, "بازگشت"));
+      h("a", { class: "btn btn-block", href: "#/payments" }, t("بازگشت")));
     return;
   }
   const y = res.payment;
@@ -256,25 +256,25 @@ export async function renderPaymentDetail(view, id) {
 
   const parts = [
     h("h1", { class: "page-title" },
-      (y.direction === "in" ? "دریافت" : "پرداخت") + " شمارهٔ " + toFaDigits(y.id), " ",
-      isVoid ? h("span", { class: "badge void" }, "باطل") : null),
+      (y.direction === "in" ? t("دریافت") : t("پرداخت")) + t(" شمارهٔ ") + toFaDigits(y.id), " ",
+      isVoid ? h("span", { class: "badge void" }, t("باطل")) : null),
     h("div", { class: "card" },
-      kv(y.direction === "in" ? "دریافت از" : "پرداخت به",
+      kv(y.direction === "in" ? t("دریافت از") : t("پرداخت به"),
         h("a", { class: "link", href: "#/accounts/" + y.party_id }, toFaDigits(y.party_name))),
-      kv("مبلغ", formatMoney(y.amount)),
-      kv("تاریخ", jalaliText(y.payment_date)),
-      kv("روش", METHOD_LABEL[y.method] || y.method),
-      y.invoice_id ? kv("فاکتور", h("a", { class: "link", href: "#/invoices/" + y.invoice_id },
+      kv(t("مبلغ"), formatMoney(y.amount)),
+      kv(t("تاریخ"), jalaliText(y.payment_date)),
+      kv(t("روش"), METHOD_LABEL[y.method] || y.method),
+      y.invoice_id ? kv(t("فاکتور"), h("a", { class: "link", href: "#/invoices/" + y.invoice_id },
         invoiceRefText({ type: y.invoice_type, fiscal_year: y.invoice_fiscal_year, number: y.invoice_number }))) : null,
-      y.note ? kv("توضیحات", toFaDigits(y.note)) : null),
+      y.note ? kv(t("توضیحات"), toFaDigits(y.note)) : null),
   ];
   if (isVoid) {
-    parts.push(h("p", { class: "note" }, "این مورد باطل شده و در مانده‌حساب حساب نمی‌شود."));
+    parts.push(h("p", { class: "note" }, t("این مورد باطل شده و در مانده‌حساب حساب نمی‌شود.")));
   } else {
     const voidButton = h("button", {
       type: "button", class: "btn btn-danger btn-block",
       onclick: async () => {
-        if (!(await confirmModal("این مورد باطل شود؟ مانده‌حساب شخص دوباره حساب می‌شود و این کار قابل بازگشت نیست."))) return;
+        if (!(await confirmModal(t("این مورد باطل شود؟ مانده‌حساب شخص دوباره حساب می‌شود و این کار قابل بازگشت نیست.")))) return;
         voidButton.disabled = true;
         const r = await api("/api/payments/" + y.id + "/void", "POST", {});
         if (!r.ok) {
@@ -285,11 +285,11 @@ export async function renderPaymentDetail(view, id) {
         toast("باطل شد");
         renderPaymentDetail(view, id);
       },
-    }, "ابطال");
+    }, t("ابطال"));
     parts.push(voidButton);
-    parts.push(h("p", { class: "note" }, "ثبت اشتباه ویرایش نمی‌شود؛ آن را باطل کنید و مورد درست را دوباره ثبت کنید."));
+    parts.push(h("p", { class: "note" }, t("ثبت اشتباه ویرایش نمی‌شود؛ آن را باطل کنید و مورد درست را دوباره ثبت کنید.")));
   }
-  parts.push(h("a", { class: "btn btn-block", href: "#/accounts/" + y.party_id }, "حساب این شخص"));
-  parts.push(h("a", { class: "btn btn-block", href: "#/payments" }, "بازگشت به لیست"));
+  parts.push(h("a", { class: "btn btn-block", href: "#/accounts/" + y.party_id }, t("حساب این شخص")));
+  parts.push(h("a", { class: "btn btn-block", href: "#/payments" }, t("بازگشت به لیست")));
   view.replaceChildren(...parts);
 }

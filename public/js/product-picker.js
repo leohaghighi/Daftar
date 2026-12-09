@@ -2,21 +2,21 @@
 // Product/variant picker used by the sale invoice form: text box with live suggestions
 // while typing, plus a "لیست" button that shows all available products.
 
-import { h, normalizeDigits, formatMoney } from "./util.js";
+import { h, normalizeDigits, formatMoney, t } from "./util.js";
 
 const norm = (t) =>
-  normalizeDigits(String(t || "")).replace(/ي/g, "ی").replace(/ك/g, "ک").toLowerCase().trim();
+  normalizeDigits(String(t || "")).replace(/ي/g, t("ی")).replace(/ك/g, t("ک")).toLowerCase().trim();
 
 export function createProductPicker({ choices, initialVariantId = null, onChange }) {
   let selected = initialVariantId ? (choices.find((c) => c.variantId === initialVariantId) || null) : null;
   const input = h("input", {
     type: "text",
     autocomplete: "off",
-    placeholder: "نام محصول را تایپ کنید…",
+    placeholder: t("نام محصول را تایپ کنید…"),
     value: selected ? selected.label : "",
   });
   const box = h("div", { class: "suggest hidden" });
-  const listButton = h("button", { type: "button", class: "btn btn-small pick-btn" }, "لیست");
+  const listButton = h("button", { type: "button", class: "btn btn-small pick-btn" }, t("لیست"));
   const rowEl = h("div", { class: "pick-row" }, input, listButton);
 
   function scrollPickerIntoView() {
@@ -27,7 +27,7 @@ export function createProductPicker({ choices, initialVariantId = null, onChange
 
   function show(list) {
     if (list.length === 0) {
-      box.replaceChildren(h("div", { class: "suggest-empty" }, "محصولی با این نام پیدا نشد."));
+      box.replaceChildren(h("div", { class: "suggest-empty" }, t("محصولی با این نام پیدا نشد.")));
     } else {
       box.replaceChildren(
         ...list.map((c) =>

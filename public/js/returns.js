@@ -2,7 +2,7 @@
 // Sales returns screens: list (with sort & filters), create (with product picker, customer history & void+recreate), detail (void, PDF/PNG).
 
 import { api } from "./api.js";
-import { h, toFaDigits, jalaliText, formatMoney, formatAmount, formatQty, parseMoneyInput, parseQty, currencyLabel, errorText, toast, getAppDefaults, renderSubnav, debounce, normalizeDigits, saveRouteState, loadRouteState, createSearchToggle, skeletonList, confirmModal } from "./util.js";
+import { h, toFaDigits, jalaliText, formatMoney, formatAmount, formatQty, parseMoneyInput, parseQty, currencyLabel, errorText, toast, getAppDefaults, renderSubnav, debounce, normalizeDigits, saveRouteState, loadRouteState, createSearchToggle, skeletonList, t, confirmModal } from "./util.js";
 import { openReturnOutput } from "./print.js";
 import { JALALI_MONTHS, isoToJalali, isoToJalaliParts, todayIso } from "./jalali.js";
 import { createDateField } from "./datepicker.js";
@@ -40,7 +40,7 @@ export function renderReturnList(view) {
   };
   const searchToggle = createSearchToggle({
     value: filters.q,
-    placeholder: "جستجوی نام مشتری یا شماره مرجوعی…",
+    placeholder: t("جستجوی نام مشتری یا شماره مرجوعی…"),
     onInput: debounce((val) => { filters.q = val.trim(); saveRouteState(stateKey, filters); applyFilters(); }, 150),
   });
 
@@ -48,42 +48,42 @@ export function renderReturnList(view) {
     value: filters.sort,
     onchange: (e) => { filters.sort = e.target.value; saveRouteState(stateKey, filters); applyFilters(); },
   },
-    h("option", { value: "date_desc" }, "جدیدترین تاریخ"),
-    h("option", { value: "date_asc" }, "قدیمی‌ترین تاریخ"),
-    h("option", { value: "num_desc" }, "شماره مرجوعی (بیشترین)"),
-    h("option", { value: "num_asc" }, "شماره مرجوعی (کمترین)"),
-    h("option", { value: "total_desc" }, "بیشترین مبلغ"),
-    h("option", { value: "total_asc" }, "کمترین مبلغ")
+    h("option", { value: "date_desc" }, t("جدیدترین تاریخ")),
+    h("option", { value: "date_asc" }, t("قدیمی‌ترین تاریخ")),
+    h("option", { value: "num_desc" }, t("شماره مرجوعی (بیشترین)")),
+    h("option", { value: "num_asc" }, t("شماره مرجوعی (کمترین)")),
+    h("option", { value: "total_desc" }, t("بیشترین مبلغ")),
+    h("option", { value: "total_asc" }, t("کمترین مبلغ"))
   );
 
   const statusSelect = h("select", {
     value: filters.status,
     onchange: (e) => { filters.status = e.target.value; saveRouteState(stateKey, filters); applyFilters(); },
   },
-    h("option", { value: "" }, "همه وضعیت‌ها"),
-    h("option", { value: "active" }, "فعال"),
-    h("option", { value: "void" }, "باطل‌شده")
+    h("option", { value: "" }, t("همه وضعیت‌ها")),
+    h("option", { value: "active" }, t("فعال")),
+    h("option", { value: "void" }, t("باطل‌شده"))
   );
 
   const yearSelect = h("select", {
     value: filters.year,
     onchange: (e) => { filters.year = e.target.value; saveRouteState(stateKey, filters); loadReturns(true); },
-  }, h("option", { value: "" }, "همه سال‌ها"));
+  }, h("option", { value: "" }, t("همه سال‌ها")));
 
   const monthSelect = h("select", {
     value: filters.month,
     onchange: (e) => { filters.month = e.target.value; saveRouteState(stateKey, filters); applyFilters(); },
   },
-    h("option", { value: "" }, "همه ماه‌ها"),
+    h("option", { value: "" }, t("همه ماه‌ها")),
     ...JALALI_MONTHS.map((m, i) => h("option", { value: String(i + 1) }, m))
   );
 
   const filterPanel = h("div", { class: "card", hidden: true },
-    h("label", { style: "margin-top:0" }, "مرتب‌سازی بر اساس"), sortSelect,
+    h("label", { style: "margin-top:0" }, t("مرتب‌سازی بر اساس")), sortSelect,
     h("div", { class: "row" },
-      h("div", null, h("label", null, "سال"), yearSelect),
-      h("div", null, h("label", null, "ماه"), monthSelect)),
-    h("label", null, "وضعیت"), statusSelect,
+      h("div", null, h("label", null, t("سال")), yearSelect),
+      h("div", null, h("label", null, t("ماه")), monthSelect)),
+    h("label", null, t("وضعیت")), statusSelect,
     h("button", {
       type: "button",
       class: "btn btn-small btn-block",
@@ -94,21 +94,21 @@ export function renderReturnList(view) {
         saveRouteState(stateKey, filters);
         if (yearChanged) loadReturns(true); else applyFilters();
       },
-    }, "پاک کردن فیلترها")
+    }, t("پاک کردن فیلترها"))
   );
 
   const toggleBtn = h("button", {
     type: "button",
     class: "btn btn-small",
     onclick: () => { filterPanel.hidden = !filterPanel.hidden; },
-  }, "فیلتر و مرتب‌سازی");
+  }, t("فیلتر و مرتب‌سازی"));
 
   view.replaceChildren(
-    renderSubnav([["sale", "#/invoices/sale", "فاکتور فروش"], ["purchase", "#/invoices/purchase", "فاکتور خرید"], ["shipping", "#/invoices/shipping", "وضعیت ارسال"], ["returns", "#/returns", "مرجوعی فروش"]], "returns"),
-    h("h1", { class: "page-title" }, "مرجوعی فروش"),
+    renderSubnav([["sale", "#/invoices/sale", t("فاکتور فروش")], ["purchase", "#/invoices/purchase", t("فاکتور خرید")], ["shipping", "#/invoices/shipping", t("وضعیت ارسال")], ["returns", "#/returns", t("مرجوعی فروش")]], "returns"),
+    h("h1", { class: "page-title" }, t("مرجوعی فروش")),
     h("div", { class: "toolbar" },
       searchToggle.button,
-      h("a", { class: "btn btn-primary btn-small", href: "#/returns/new" }, "+ ثبت مرجوعی جدید"),
+      h("a", { class: "btn btn-primary btn-small", href: "#/returns/new" }, t("+ ثبت مرجوعی جدید")),
       toggleBtn),
     searchToggle.bar,
     filterPanel,
@@ -139,20 +139,20 @@ export function renderReturnList(view) {
       return a.return_date > b.return_date ? -1 : a.return_date < b.return_date ? 1 : b.id - a.id;
     });
 
-    countEl.textContent = "نمایش " + toFaDigits(rows.length) + " از " + toFaDigits(allReturns.length) + " مرجوعی" + (hasMore ? " (موارد بیشتر موجود است)" : "");
+    countEl.textContent = t("نمایش ") + toFaDigits(rows.length) + t(" از ") + toFaDigits(allReturns.length) + t(" مرجوعی") + (hasMore ? t(" (موارد بیشتر موجود است)") : "");
     if (rows.length === 0) {
-      listBox.replaceChildren(h("div", { class: "empty" }, "مرجوعی‌ای با این فیلتر پیدا نشد."));
+      listBox.replaceChildren(h("div", { class: "empty" }, t("مرجوعی‌ای با این فیلتر پیدا نشد.")));
       return;
     }
     listBox.replaceChildren(
       ...rows.map((r) =>
         h("a", { class: "item" + (r.status === "void" ? " item-off" : ""), href: "#/returns/" + r.id },
           h("div", null,
-            h("div", { class: "item-title" }, "مرجوعی " + returnNumber(r)),
+            h("div", { class: "item-title" }, t("مرجوعی ") + returnNumber(r)),
             h("div", { class: "item-sub" }, toFaDigits(r.party_name) + " · " + jalaliText(r.return_date))),
           h("div", { class: "item-side" },
             formatMoney(r.total),
-            r.status === "void" ? h("div", null, h("span", { class: "badge void" }, "باطل")) : null)
+            r.status === "void" ? h("div", null, h("span", { class: "badge void" }, t("باطل"))) : null)
         )
       ),
       ...(hasMore
@@ -161,7 +161,7 @@ export function renderReturnList(view) {
             class: "btn btn-block",
             disabled: loadingMore,
             onclick: () => loadReturns(false),
-          }, loadingMore ? "در حال دریافت…" : "نمایش بیشتر")]
+          }, loadingMore ? t("در حال دریافت…") : t("نمایش بیشتر"))]
         : [])
     );
   }
@@ -174,7 +174,7 @@ export function renderReturnList(view) {
     }
     const partyEntries = Array.from(partyMap.entries()).sort((a, b) => a[1].localeCompare(b[1], "fa"));
     partySelect.replaceChildren(
-      h("option", { value: "" }, "همه مشتریان"),
+      h("option", { value: "" }, t("همه مشتریان")),
       ...partyEntries.map(([id, name]) => h("option", { value: String(id) }, toFaDigits(name)))
     );
     if (prev && partyMap.has(Number(prev))) partySelect.value = prev;
@@ -207,14 +207,14 @@ export function renderReturnList(view) {
     const years = Array.isArray(res.years) ? res.years : [];
     const curYear = filters.year;
     yearSelect.replaceChildren(
-      h("option", { value: "" }, "همه سال‌ها"),
+      h("option", { value: "" }, t("همه سال‌ها")),
       ...years.map((y) => h("option", { value: String(y) }, toFaDigits(y)))
     );
     yearSelect.value = curYear;
 
     if (allReturns.length === 0) {
       countEl.textContent = "";
-      listBox.replaceChildren(h("div", { class: "empty" }, filters.year ? "مرجوعی‌ای در این سال ثبت نشده است." : "هنوز برگهٔ مرجوعی ثبت نشده است."));
+      listBox.replaceChildren(h("div", { class: "empty" }, filters.year ? t("مرجوعی‌ای در این سال ثبت نشده است.") : t("هنوز برگهٔ مرجوعی ثبت نشده است.")));
       return;
     }
 
@@ -228,7 +228,7 @@ export function renderReturnList(view) {
 // Form (create / void-and-recreate)
 // ---------------------------------------------------------------------------
 export async function renderReturnForm(view, recreateId = null, prefillPartyId = null) {
-  view.replaceChildren(h("div", { class: "empty" }, "در حال بارگذاری…"));
+  view.replaceChildren(h("div", { class: "empty" }, t("در حال بارگذاری…")));
   const calls = [api("/api/parties?role=customer"), api("/api/products?kind=finished")];
   if (recreateId) calls.push(api("/api/returns/" + recreateId));
   const [partiesRes, productsRes, oldRes] = await Promise.all(calls);
@@ -236,7 +236,7 @@ export async function renderReturnForm(view, recreateId = null, prefillPartyId =
   if (failed) {
     view.replaceChildren(
       h("div", { class: "empty" }, errorText(failed.error)),
-      h("a", { class: "btn btn-block", href: "#/returns" }, "بازگشت")
+      h("a", { class: "btn btn-block", href: "#/returns" }, t("بازگشت"))
     );
     return;
   }
@@ -254,8 +254,8 @@ export async function renderReturnForm(view, recreateId = null, prefillPartyId =
   }
   if (choices.length === 0) {
     view.replaceChildren(
-      h("div", { class: "empty" }, "ابتدا باید حداقل یک محصول نهایی ثبت کنید."),
-      h("a", { class: "btn btn-block", href: "#/products/new" }, "+ کالای جدید")
+      h("div", { class: "empty" }, t("ابتدا باید حداقل یک محصول نهایی ثبت کنید.")),
+      h("a", { class: "btn btn-block", href: "#/products/new" }, t("+ کالای جدید"))
     );
     return;
   }
@@ -267,9 +267,9 @@ export async function renderReturnForm(view, recreateId = null, prefillPartyId =
   const lines = [];
   const linesBox = h("div");
   const totalBox = h("div", { class: "totals" });
-  const stickyTotalVal = h("span", null, "۰");
+  const stickyTotalVal = h("span", null, t("۰"));
   const stickyTotalBar = h("div", { class: "sticky-total-bar" },
-    h("span", null, "جمع نهایی مرجوعی"),
+    h("span", null, t("جمع نهایی مرجوعی")),
     stickyTotalVal
   );
 
@@ -295,35 +295,35 @@ export async function renderReturnForm(view, recreateId = null, prefillPartyId =
   }
 
   const dateField = createDateField(oldRet ? oldRet.return_date : todayIso());
-  const noteInput = h("textarea", { placeholder: "توضیحات کلی مرجوعی (در چاپ نمایش داده می‌شود)…" }, oldRet ? toFaDigits(oldRet.note) : "");
+  const noteInput = h("textarea", { placeholder: t("توضیحات کلی مرجوعی (در چاپ نمایش داده می‌شود)…") }, oldRet ? toFaDigits(oldRet.note) : "");
   let showReturnNote = !!(oldRet && oldRet.note && oldRet.note.trim());
-  const noteBox = h("div", { hidden: !showReturnNote, style: "margin-top:6px" }, h("label", { style: "margin-top:0" }, "توضیحات مرجوعی"), noteInput);
+  const noteBox = h("div", { hidden: !showReturnNote, style: "margin-top:6px" }, h("label", { style: "margin-top:0" }, t("توضیحات مرجوعی")), noteInput);
   const noteToggleBtn = h("button", {
     type: "button",
     class: "btn btn-small",
     onclick: () => {
       showReturnNote = !showReturnNote;
       noteBox.hidden = !showReturnNote;
-      noteToggleBtn.textContent = showReturnNote ? "بستن توضیحات مرجوعی" : (noteInput.value.trim() ? "توضیحات مرجوعی (دارد)" : "+ توضیحات مرجوعی");
+      noteToggleBtn.textContent = showReturnNote ? t("بستن توضیحات مرجوعی") : (noteInput.value.trim() ? t("توضیحات مرجوعی (دارد)") : t("+ توضیحات مرجوعی"));
       if (showReturnNote) noteInput.focus();
     },
-  }, showReturnNote ? "بستن توضیحات مرجوعی" : "+ توضیحات مرجوعی");
+  }, showReturnNote ? t("بستن توضیحات مرجوعی") : t("+ توضیحات مرجوعی"));
 
-  const privateNoteInput = h("textarea", { placeholder: "یادداشت شخصی (فقط در جزئیات نمایش داده می‌شود و چاپ نمی‌شود)…" }, oldRet ? toFaDigits(oldRet.private_note || "") : "");
+  const privateNoteInput = h("textarea", { placeholder: t("یادداشت شخصی (فقط در جزئیات نمایش داده می‌شود و چاپ نمی‌شود)…") }, oldRet ? toFaDigits(oldRet.private_note || "") : "");
   let showPrivateNote = !!(oldRet && oldRet.private_note && oldRet.private_note.trim());
-  const privateNoteBox = h("div", { hidden: !showPrivateNote, style: "margin-top:6px" }, h("label", { style: "margin-top:0" }, "یادداشت شخصی (چاپ نمی‌شود)"), privateNoteInput);
+  const privateNoteBox = h("div", { hidden: !showPrivateNote, style: "margin-top:6px" }, h("label", { style: "margin-top:0" }, t("یادداشت شخصی (چاپ نمی‌شود)")), privateNoteInput);
   const privateNoteToggleBtn = h("button", {
     type: "button",
     class: "btn btn-small",
     onclick: () => {
       showPrivateNote = !showPrivateNote;
       privateNoteBox.hidden = !showPrivateNote;
-      privateNoteToggleBtn.textContent = showPrivateNote ? "بستن یادداشت شخصی" : (privateNoteInput.value.trim() ? "یادداشت شخصی (دارد)" : "+ یادداشت شخصی");
+      privateNoteToggleBtn.textContent = showPrivateNote ? t("بستن یادداشت شخصی") : (privateNoteInput.value.trim() ? t("یادداشت شخصی (دارد)") : t("+ یادداشت شخصی"));
       if (showPrivateNote) privateNoteInput.focus();
     },
-  }, showPrivateNote ? "بستن یادداشت شخصی" : "+ یادداشت شخصی");
+  }, showPrivateNote ? t("بستن یادداشت شخصی") : t("+ یادداشت شخصی"));
   const msg = h("div", { class: "msg bad" });
-  const saveBtn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "ثبت مرجوعی");
+  const saveBtn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, t("ثبت مرجوعی"));
 
   function refreshAllLines(fillPrices) {
     lines.forEach((l) => l.refreshHistory(fillPrices));
@@ -343,7 +343,7 @@ export async function renderReturnForm(view, recreateId = null, prefillPartyId =
     }
     totalBox.replaceChildren(
       h("div", { class: "tline grand" },
-        h("span", null, "جمع کل بستانکاری مشتری"),
+        h("span", null, t("جمع کل بستانکاری مشتری")),
         h("span", null, formatMoney(total)))
     );
     stickyTotalVal.textContent = formatMoney(total);
@@ -353,24 +353,24 @@ export async function renderReturnForm(view, recreateId = null, prefillPartyId =
     const initVid = preset && choiceById.has(preset.variant_id) ? preset.variant_id : null;
     const qtyInput = h("input", {
       type: "text", inputmode: "decimal",
-      value: preset ? formatQty(preset.qty_milli) : "۱",
-      placeholder: "۱",
+      value: preset ? formatQty(preset.qty_milli) : t("۱"),
+      placeholder: t("۱"),
     });
     const priceInput = h("input", {
       type: "text", inputmode: "numeric",
       value: preset && preset.unit_price > 0 ? formatAmount(preset.unit_price) : "",
-      placeholder: "۰",
+      placeholder: t("۰"),
     });
     const priceWords = moneyWords(priceInput);
     const histHint = h("div", { class: "stock-note" });
     const qtyWarn = h("div", { class: "stock-note warn" });
     const lineTotalEl = h("div", { class: "line-total" });
 
-    const condHealthy = h("button", { type: "button", class: "chip active" }, "سالم (برگشت به انبار)");
-    const condDamaged = h("button", { type: "button", class: "chip" }, "آسیب‌دیده (بدون برگشت به انبار)");
+    const condHealthy = h("button", { type: "button", class: "chip active" }, t("سالم (برگشت به انبار)"));
+    const condDamaged = h("button", { type: "button", class: "chip" }, t("آسیب‌دیده (بدون برگشت به انبار)"));
     const creditBox = h("input", { type: "checkbox", checked: preset ? !!preset.credit_customer : getAppDefaults().default_return_credit_damaged });
     const creditWrap = h("label", { class: "check-row", hidden: true },
-      creditBox, "کسر مبلغ از حساب مشتری (به عهدهٔ کارگاه)");
+      creditBox, t("کسر مبلغ از حساب مشتری (به عهدهٔ کارگاه)"));
 
     const itemNoteVal = preset && preset.note ? toFaDigits(preset.note) : "";
     const line = {
@@ -384,7 +384,7 @@ export async function renderReturnForm(view, recreateId = null, prefillPartyId =
       refreshHistory,
     };
     const itemNoteInput = h("input", {
-      type: "text", autocomplete: "off", placeholder: "توضیحات این ردیف (اختیاری)…",
+      type: "text", autocomplete: "off", placeholder: t("توضیحات این ردیف (اختیاری)…"),
       value: line.note,
       oninput: (e) => { line.note = e.target.value; },
     });
@@ -395,10 +395,10 @@ export async function renderReturnForm(view, recreateId = null, prefillPartyId =
       onclick: () => {
         line.showNote = !line.showNote;
         itemNoteBox.hidden = !line.showNote;
-        itemNoteBtn.textContent = line.showNote ? "بستن توضیحات" : (line.note && line.note.trim() ? "توضیحات (دارد)" : "+ توضیحات");
+        itemNoteBtn.textContent = line.showNote ? t("بستن توضیحات") : (line.note && line.note.trim() ? t("توضیحات (دارد)") : t("+ توضیحات"));
         if (line.showNote) itemNoteInput.focus();
       },
-    }, line.showNote ? "بستن توضیحات" : (line.note && line.note.trim() ? "توضیحات (دارد)" : "+ توضیحات"));
+    }, line.showNote ? t("بستن توضیحات") : (line.note && line.note.trim() ? t("توضیحات (دارد)") : t("+ توضیحات")));
 
     const productPicker = createProductPicker({
       choices,
@@ -428,7 +428,7 @@ export async function renderReturnForm(view, recreateId = null, prefillPartyId =
       if (info && info.soldQtyMilli > 0 && !Number.isNaN(q) && q > info.remainingQtyMilli) {
         const opt = choiceById.get(line.variantId);
         const u = opt ? " " + toFaDigits(opt.unit) : "";
-        qtyWarn.textContent = "هشدار: مقدار مرجوعی از ماندهٔ قابل برگشت (" + formatQty(Math.max(0, info.remainingQtyMilli)) + u + ") بیشتر است.";
+        qtyWarn.textContent = t("هشدار: مقدار مرجوعی از ماندهٔ قابل برگشت (") + formatQty(Math.max(0, info.remainingQtyMilli)) + u + t(") بیشتر است.");
       } else {
         qtyWarn.textContent = "";
       }
@@ -439,9 +439,9 @@ export async function renderReturnForm(view, recreateId = null, prefillPartyId =
       const p = parseMoneyInput(priceInput.value);
       const credited = line.condition === "healthy" || creditBox.checked;
       if (!credited) {
-        lineTotalEl.textContent = "بستانکاری مشتری: ۰ (به عهدهٔ مشتری)";
+        lineTotalEl.textContent = t("بستانکاری مشتری: ۰ (به عهدهٔ مشتری)");
       } else if (!Number.isNaN(q) && !Number.isNaN(p) && q > 0) {
-        lineTotalEl.textContent = "جمع ردیف: " + formatMoney(Math.round((q * p) / 1000));
+        lineTotalEl.textContent = t("جمع ردیف: ") + formatMoney(Math.round((q * p) / 1000));
       } else {
         lineTotalEl.textContent = "";
       }
@@ -459,20 +459,20 @@ export async function renderReturnForm(view, recreateId = null, prefillPartyId =
       const info = customerHistory[line.variantId];
       if (!party) {
         histHint.className = "stock-note";
-        histHint.textContent = "ابتدا مشتری را انتخاب کنید تا قیمت خرید قبلی بررسی شود.";
+        histHint.textContent = t("ابتدا مشتری را انتخاب کنید تا قیمت خرید قبلی بررسی شود.");
       } else if (info && info.soldQtyMilli > 0) {
         const opt = choiceById.get(line.variantId);
         const u = opt ? " " + toFaDigits(opt.unit) : "";
         histHint.className = "stock-note";
-        histHint.textContent = "آخرین نرخ مؤثر مشتری: " + formatMoney(info.lastEffectivePrice) +
-          " · قابل برگشت: " + formatQty(Math.max(0, info.remainingQtyMilli)) + u;
+        histHint.textContent = t("آخرین نرخ مؤثر مشتری: ") + formatMoney(info.lastEffectivePrice) +
+          t(" · قابل برگشت: ") + formatQty(Math.max(0, info.remainingQtyMilli)) + u;
         if (fillPrice) {
           priceInput.value = info.lastEffectivePrice > 0 ? formatAmount(info.lastEffectivePrice) : "";
           priceWords.refresh();
         }
       } else {
         histHint.className = "stock-note warn";
-        histHint.textContent = "این مشتری سابقهٔ خرید این کالا را ندارد؛ مبلغ را دستی وارد کنید.";
+        histHint.textContent = t("این مشتری سابقهٔ خرید این کالا را ندارد؛ مبلغ را دستی وارد کنید.");
         if (fillPrice) {
           priceInput.value = "";
           priceWords.refresh();
@@ -502,17 +502,17 @@ export async function renderReturnForm(view, recreateId = null, prefillPartyId =
         card.remove();
         recalcTotals();
       },
-    }, "حذف ردیف");
+    }, t("حذف ردیف"));
 
     const card = h("div", { class: "line-card" },
-      h("label", null, "کالا / تنوع"), productPicker.el,
+      h("label", null, t("کالا / تنوع")), productPicker.el,
       histHint,
       h("div", { class: "row" },
-        h("div", null, h("label", null, "مقدار"), qtyInput),
-        h("div", null, h("label", null, "قیمت واحد (" + currencyLabel() + ")"), priceInput, priceWords)
+        h("div", null, h("label", null, t("مقدار")), qtyInput),
+        h("div", null, h("label", null, t("قیمت واحد (") + currencyLabel() + ")"), priceInput, priceWords)
       ),
       qtyWarn,
-      h("label", null, "وضعیت کالا"),
+      h("label", null, t("وضعیت کالا")),
       h("div", { class: "seg" }, condHealthy, condDamaged),
       creditWrap,
       itemNoteBox,
@@ -534,14 +534,14 @@ export async function renderReturnForm(view, recreateId = null, prefillPartyId =
   recalcTotals();
 
   const form = h("form", { class: "card", autocomplete: "off" },
-    h("label", null, "مشتری"), partyPicker.el,
-    h("label", null, "تاریخ مرجوعی"), dateField.el,
-    h("label", null, "ردیف‌های مرجوعی"),
+    h("label", null, t("مشتری")), partyPicker.el,
+    h("label", null, t("تاریخ مرجوعی")), dateField.el,
+    h("label", null, t("ردیف‌های مرجوعی")),
     linesBox,
     h("button", {
       type: "button", class: "btn btn-small",
       onclick: () => { addLine(); recalcTotals(); },
-    }, "+ افزودن ردیف"),
+    }, t("+ افزودن ردیف")),
     h("div", { class: "btn-row", style: "margin-top:12px" }, noteToggleBtn, privateNoteToggleBtn),
     noteBox,
     privateNoteBox,
@@ -598,7 +598,7 @@ export async function renderReturnForm(view, recreateId = null, prefillPartyId =
 
     saveBtn.disabled = true;
     msg.className = "msg ok";
-    msg.textContent = "لطفاً صبر کنید…";
+    msg.textContent = t("لطفاً صبر کنید…");
     const res = await api("/api/returns", "POST", {
       partyId: picked.party.id,
       date,
@@ -617,7 +617,7 @@ export async function renderReturnForm(view, recreateId = null, prefillPartyId =
   });
 
   view.replaceChildren(
-    h("h1", { class: "page-title" }, recreateId ? "ثبت مجدد مرجوعی" : "ثبت مرجوعی فروش"),
+    h("h1", { class: "page-title" }, recreateId ? t("ثبت مجدد مرجوعی") : t("ثبت مرجوعی فروش")),
     stickyTotalBar,
     form
   );
@@ -627,12 +627,12 @@ export async function renderReturnForm(view, recreateId = null, prefillPartyId =
 // Detail
 // ---------------------------------------------------------------------------
 export async function renderReturnDetail(view, id) {
-  view.replaceChildren(h("div", { class: "empty" }, "در حال بارگذاری…"));
+  view.replaceChildren(h("div", { class: "empty" }, t("در حال بارگذاری…")));
   const [res, settingsRes] = await Promise.all([api("/api/returns/" + id), api("/api/settings")]);
   if (!res.ok) {
     view.replaceChildren(
       h("div", { class: "empty" }, errorText(res.error)),
-      h("a", { class: "btn btn-block", href: "#/returns" }, "بازگشت")
+      h("a", { class: "btn btn-block", href: "#/returns" }, t("بازگشت"))
     );
     return;
   }
@@ -642,8 +642,8 @@ export async function renderReturnDetail(view, id) {
 
   const rows = items.map((it, i) => {
     const condBadge = it.condition === "healthy"
-      ? h("span", { class: "badge paid" }, "سالم")
-      : h("span", { class: "badge" }, it.credit_customer ? "آسیب‌دیده (کسر)" : "آسیب‌دیده (بدون کسر)");
+      ? h("span", { class: "badge paid" }, t("سالم"))
+      : h("span", { class: "badge" }, it.credit_customer ? t("آسیب‌دیده (کسر)") : t("آسیب‌دیده (بدون کسر)"));
     return h("tr", null,
       h("td", null, toFaDigits(String(i + 1))),
       h("td", null,
@@ -659,27 +659,27 @@ export async function renderReturnDetail(view, id) {
   const parts = [
     h("div", { class: "card" },
       h("div", { class: "kv" },
-        h("h1", { class: "page-title", style: "margin:0" }, "مرجوعی " + returnNumber(ret)),
-        ret.status === "void" ? h("span", { class: "badge void" }, "باطل‌شده") : null),
-      h("div", { class: "kv" }, h("span", { class: "k" }, "تاریخ"), h("span", null, jalaliText(ret.return_date))),
-      h("div", { class: "kv" }, h("span", { class: "k" }, "مشتری"),
+        h("h1", { class: "page-title", style: "margin:0" }, t("مرجوعی ") + returnNumber(ret)),
+        ret.status === "void" ? h("span", { class: "badge void" }, t("باطل‌شده")) : null),
+      h("div", { class: "kv" }, h("span", { class: "k" }, t("تاریخ")), h("span", null, jalaliText(ret.return_date))),
+      h("div", { class: "kv" }, h("span", { class: "k" }, t("مشتری")),
         h("a", { class: "link", href: "#/accounts/" + ret.party_id }, toFaDigits(ret.party_name))),
-      ret.note ? h("div", { class: "kv" }, h("span", { class: "k" }, "توضیحات"), h("span", null, toFaDigits(ret.note))) : null,
-      ret.private_note ? h("div", { class: "kv" }, h("span", { class: "k" }, "یادداشت شخصی (چاپ نمی‌شود)"), h("span", null, toFaDigits(ret.private_note))) : null
+      ret.note ? h("div", { class: "kv" }, h("span", { class: "k" }, t("توضیحات")), h("span", null, toFaDigits(ret.note))) : null,
+      ret.private_note ? h("div", { class: "kv" }, h("span", { class: "k" }, t("یادداشت شخصی (چاپ نمی‌شود)")), h("span", null, toFaDigits(ret.private_note))) : null
     ),
     h("div", { class: "card table-wrap" },
       h("table", { class: "items" },
         h("thead", null, h("tr", null,
-          h("th", null, "ردیف"), h("th", null, "کالا"), h("th", null, "مقدار"), h("th", null, "قیمت واحد"), h("th", null, "بستانکاری"))),
+          h("th", null, t("ردیف")), h("th", null, t("کالا")), h("th", null, t("مقدار")), h("th", null, t("قیمت واحد")), h("th", null, t("بستانکاری")))),
         h("tbody", null, ...rows)
       ),
       h("div", { class: "totals" },
-        h("div", { class: "tline grand" }, h("span", null, "جمع کل"), h("span", null, formatMoney(ret.total))))
+        h("div", { class: "tline grand" }, h("span", null, t("جمع کل")), h("span", null, formatMoney(ret.total))))
     ),
     h("button", {
       type: "button", class: "btn btn-primary btn-block",
       onclick: () => openReturnOutput({ ...ret, items }, settings),
-    }, "خروجی / PDF / تصویر")
+    }, t("خروجی / PDF / تصویر"))
   ];
 
   if (ret.status === "active") {
@@ -687,26 +687,26 @@ export async function renderReturnDetail(view, id) {
       h("button", {
         type: "button", class: "btn btn-block",
         onclick: async () => {
-          if (!(await confirmModal("این برگهٔ مرجوعی باطل و با اطلاعات قبلی فرم جدید باز شود؟"))) return;
+          if (!(await confirmModal(t("این برگهٔ مرجوعی باطل و با اطلاعات قبلی فرم جدید باز شود؟")))) return;
           const v = await api("/api/returns/" + ret.id + "/void", "POST", {});
           if (!v.ok) { toast(errorText(v.error)); return; }
           toast("مرجوعی باطل شد؛ فرم جدید باز شد");
           location.hash = "#/returns/new?recreate=" + ret.id;
         },
-      }, "ابطال و ثبت مجدد"),
+      }, t("ابطال و ثبت مجدد")),
       h("button", {
         type: "button", class: "btn btn-danger btn-block",
         onclick: async () => {
-          if (!(await confirmModal("این برگهٔ مرجوعی باطل شود؟ اثر انبار و حساب مشتری برمی‌گردد."))) return;
+          if (!(await confirmModal(t("این برگهٔ مرجوعی باطل شود؟ اثر انبار و حساب مشتری برمی‌گردد.")))) return;
           const v = await api("/api/returns/" + ret.id + "/void", "POST", {});
           if (!v.ok) { toast(errorText(v.error)); return; }
           toast("مرجوعی باطل شد");
           renderReturnDetail(view, ret.id);
         },
-      }, "ابطال مرجوعی")
+      }, t("ابطال مرجوعی"))
     );
   }
 
-  parts.push(h("a", { class: "btn btn-block", href: "#/returns" }, "بازگشت به لیست مرجوعی‌ها"));
+  parts.push(h("a", { class: "btn btn-block", href: "#/returns" }, t("بازگشت به لیست مرجوعی‌ها")));
   view.replaceChildren(...parts);
 }

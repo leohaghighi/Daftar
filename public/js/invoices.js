@@ -4,7 +4,7 @@
 // SALE invoices (finished products, to a customer, stock goes down).
 
 import { api } from "./api.js";
-import { h, toFaDigits, jalaliText, formatNumber, formatMoney, formatAmount, formatQty, formatPercent, parseAmount, parseMoneyInput, parseQty, currencyLabel, errorText, toast, getAppDefaults, renderSubnav, normalizeDigits, debounce, saveRouteState, loadRouteState, createSearchToggle, skeletonList, confirmModal } from "./util.js";
+import { h, toFaDigits, jalaliText, formatNumber, formatMoney, formatAmount, formatQty, formatPercent, parseAmount, parseMoneyInput, parseQty, currencyLabel, errorText, toast, getAppDefaults, renderSubnav, normalizeDigits, debounce, saveRouteState, loadRouteState, createSearchToggle, skeletonList, t, confirmModal } from "./util.js";
 import { openInvoiceOutput } from "./print.js";
 import { JALALI_MONTHS, isoToJalali, isoToJalaliParts, todayIso } from "./jalali.js";
 import { createDateField } from "./datepicker.js";
@@ -12,36 +12,36 @@ import { createPartyPicker, PICK_ERROR } from "./party-picker.js";
 import { createProductPicker } from "./product-picker.js";
 import { moneyWords } from "./money-hint.js";
 
-const TYPE_LABEL = { purchase: "فاکتور خرید", sale: "فاکتور فروش" };
+const TYPE_LABEL = { purchase: t("فاکتور خرید"), sale: t("فاکتور فروش") };
 
 // Everything that differs between the two invoice types.
 const CONFIG = {
   purchase: {
-    title: "فاکتور خرید جدید",
-    partyLabel: "تأمین‌کننده",
+    title: t("فاکتور خرید جدید"),
+    partyLabel: t("تأمین‌کننده"),
     partyRole: "supplier",
     partyRequired: true,
     kind: "raw",
     priceKey: "default_purchase_price",
-    rowsLabel: "ردیف‌ها (فقط مواد اولیه)",
-    savedToast: "فاکتور ثبت شد و موجودی افزایش یافت",
-    newPartyLink: ["#/parties/new", "+ تأمین‌کننده جدید"],
-    newProductText: "ابتدا باید حداقل یک ماده اولیه ثبت کنید. ",
+    rowsLabel: t("ردیف‌ها (فقط مواد اولیه)"),
+    savedToast: t("فاکتور ثبت شد و موجودی افزایش یافت"),
+    newPartyLink: ["#/parties/new", t("+ تأمین‌کننده جدید")],
+    newProductText: t("ابتدا باید حداقل یک ماده اولیه ثبت کنید. "),
     showStock: false,
   },
   sale: {
-    title: "فاکتور فروش جدید",
-    editTitle: "ویرایش فاکتور فروش",
-    partyLabel: "مشتری",
+    title: t("فاکتور فروش جدید"),
+    editTitle: t("ویرایش فاکتور فروش"),
+    partyLabel: t("مشتری"),
     partyRole: "customer",
     partyRequired: false,
     kind: "finished",
     priceKey: "default_sale_price",
-    rowsLabel: "ردیف‌ها (فقط محصولات نهایی)",
-    savedToast: "فاکتور ثبت شد و موجودی کم شد",
-    editedToast: "فاکتور ویرایش شد و موجودی اصلاح شد",
+    rowsLabel: t("ردیف‌ها (فقط محصولات نهایی)"),
+    savedToast: t("فاکتور ثبت شد و موجودی کم شد"),
+    editedToast: t("فاکتور ویرایش شد و موجودی اصلاح شد"),
     newPartyLink: null,
-    newProductText: "ابتدا باید حداقل یک محصول نهایی ثبت کنید. ",
+    newProductText: t("ابتدا باید حداقل یک محصول نهایی ثبت کنید. "),
     showStock: true,
     percentDiscount: true, // sale invoices can use a percent discount
   },
@@ -73,7 +73,7 @@ export function renderInvoiceList(view, type, initialPay = "") {
   };
   const searchToggle = createSearchToggle({
     value: filters.q,
-    placeholder: "جستجوی نام شخص یا شماره فاکتور…",
+    placeholder: t("جستجوی نام شخص یا شماره فاکتور…"),
     onInput: debounce((val) => {
       filters.q = val.trim();
       saveRouteState(stateKey, filters);
@@ -85,44 +85,44 @@ export function renderInvoiceList(view, type, initialPay = "") {
     value: filters.sort,
     onchange: (e) => { filters.sort = e.target.value; saveRouteState(stateKey, filters); applyFilters(); },
   },
-    h("option", { value: "date_desc" }, "جدیدترین تاریخ"),
-    h("option", { value: "date_asc" }, "قدیمی‌ترین تاریخ"),
-    h("option", { value: "num_desc" }, "شماره فاکتور (بیشترین)"),
-    h("option", { value: "num_asc" }, "شماره فاکتور (کمترین)"),
-    h("option", { value: "total_desc" }, "بیشترین مبلغ"),
-    h("option", { value: "total_asc" }, "کمترین مبلغ")
+    h("option", { value: "date_desc" }, t("جدیدترین تاریخ")),
+    h("option", { value: "date_asc" }, t("قدیمی‌ترین تاریخ")),
+    h("option", { value: "num_desc" }, t("شماره فاکتور (بیشترین)")),
+    h("option", { value: "num_asc" }, t("شماره فاکتور (کمترین)")),
+    h("option", { value: "total_desc" }, t("بیشترین مبلغ")),
+    h("option", { value: "total_asc" }, t("کمترین مبلغ"))
   );
 
   const paySelect = h("select", {
     value: filters.pay,
     onchange: (e) => { filters.pay = e.target.value; saveRouteState(stateKey, filters); applyFilters(); },
   },
-    h("option", { value: "" }, "همه وضعیت‌ها"),
-    h("option", { value: "paid" }, "پرداخت شده"),
-    h("option", { value: "partial" }, "پرداخت ناقص"),
-    h("option", { value: "unpaid" }, "پرداخت نشده"),
-    h("option", { value: "void" }, "باطل‌شده")
+    h("option", { value: "" }, t("همه وضعیت‌ها")),
+    h("option", { value: "paid" }, t("پرداخت شده")),
+    h("option", { value: "partial" }, t("پرداخت ناقص")),
+    h("option", { value: "unpaid" }, t("پرداخت نشده")),
+    h("option", { value: "void" }, t("باطل‌شده"))
   );
 
   const yearSelect = h("select", {
     value: filters.year,
     onchange: (e) => { filters.year = e.target.value; saveRouteState(stateKey, filters); loadInvoices(true); },
-  }, h("option", { value: "" }, "همه سال‌ها"));
+  }, h("option", { value: "" }, t("همه سال‌ها")));
 
   const monthSelect = h("select", {
     value: filters.month,
     onchange: (e) => { filters.month = e.target.value; saveRouteState(stateKey, filters); applyFilters(); },
   },
-    h("option", { value: "" }, "همه ماه‌ها"),
+    h("option", { value: "" }, t("همه ماه‌ها")),
     ...JALALI_MONTHS.map((m, i) => h("option", { value: String(i + 1) }, m))
   );
 
   const filterPanel = h("div", { class: "card", hidden: !filters.pay },
-    h("label", { style: "margin-top:0" }, "مرتب‌سازی بر اساس"), sortSelect,
+    h("label", { style: "margin-top:0" }, t("مرتب‌سازی بر اساس")), sortSelect,
     h("div", { class: "row" },
-      h("div", null, h("label", null, "سال"), yearSelect),
-      h("div", null, h("label", null, "ماه"), monthSelect)),
-    h("label", null, "وضعیت پرداخت"), paySelect,
+      h("div", null, h("label", null, t("سال")), yearSelect),
+      h("div", null, h("label", null, t("ماه")), monthSelect)),
+    h("label", null, t("وضعیت پرداخت")), paySelect,
     h("button", {
       type: "button",
       class: "btn btn-small btn-block",
@@ -133,22 +133,22 @@ export function renderInvoiceList(view, type, initialPay = "") {
         saveRouteState(stateKey, filters);
         if (yearChanged) loadInvoices(true); else applyFilters();
       },
-    }, "پاک کردن فیلترها")
+    }, t("پاک کردن فیلترها"))
   );
 
   const toggleBtn = h("button", {
     type: "button",
     class: "btn btn-small",
     onclick: () => { filterPanel.hidden = !filterPanel.hidden; },
-  }, "فیلتر و مرتب‌سازی");
+  }, t("فیلتر و مرتب‌سازی"));
 
   view.replaceChildren(
-    renderSubnav([["sale", "#/invoices/sale", "فاکتور فروش"], ["purchase", "#/invoices/purchase", "فاکتور خرید"], ["shipping", "#/invoices/shipping", "وضعیت ارسال"], ["returns", "#/returns", "مرجوعی فروش"]], type),
-    h("h1", { class: "page-title" }, "فاکتورها"),
+    renderSubnav([["sale", "#/invoices/sale", t("فاکتور فروش")], ["purchase", "#/invoices/purchase", t("فاکتور خرید")], ["shipping", "#/invoices/shipping", t("وضعیت ارسال")], ["returns", "#/returns", t("مرجوعی فروش")]], type),
+    h("h1", { class: "page-title" }, t("فاکتورها")),
     h("div", { class: "toolbar" },
       searchToggle.button,
       h("a", { class: "btn btn-primary btn-small", href: "#/invoices/new/" + type },
-        "+ " + TYPE_LABEL[type] + " جدید"),
+        "+ " + TYPE_LABEL[type] + t(" جدید")),
       toggleBtn),
     searchToggle.bar,
     filterPanel,
@@ -187,9 +187,9 @@ export function renderInvoiceList(view, type, initialPay = "") {
       return a.invoice_date > b.invoice_date ? -1 : a.invoice_date < b.invoice_date ? 1 : b.id - a.id;
     });
 
-    countEl.textContent = "نمایش " + toFaDigits(rows.length) + " از " + toFaDigits(allInvoices.length) + " فاکتور" + (hasMore ? " (موارد بیشتر موجود است)" : "");
+    countEl.textContent = t("نمایش ") + toFaDigits(rows.length) + t(" از ") + toFaDigits(allInvoices.length) + t(" فاکتور") + (hasMore ? t(" (موارد بیشتر موجود است)") : "");
     if (rows.length === 0) {
-      listBox.replaceChildren(h("div", { class: "empty" }, "فاکتوری با این فیلتر پیدا نشد."));
+      listBox.replaceChildren(h("div", { class: "empty" }, t("فاکتوری با این فیلتر پیدا نشد.")));
       return;
     }
     listBox.replaceChildren(
@@ -200,7 +200,7 @@ export function renderInvoiceList(view, type, initialPay = "") {
             class: "btn btn-block",
             disabled: loadingMore,
             onclick: () => loadInvoices(false),
-          }, loadingMore ? "در حال دریافت…" : "نمایش بیشتر")]
+          }, loadingMore ? t("در حال دریافت…") : t("نمایش بیشتر"))]
         : [])
     );
   }
@@ -215,8 +215,8 @@ export function renderInvoiceList(view, type, initialPay = "") {
     }
     const partyEntries = Array.from(partyMap.entries()).sort((a, b) => a[1].localeCompare(b[1], "fa"));
     partySelect.replaceChildren(
-      h("option", { value: "" }, "همه اشخاص"),
-      ...(hasWalkIn ? [h("option", { value: "__none__" }, type === "sale" ? "مشتری متفرقه" : "بدون طرف حساب")] : []),
+      h("option", { value: "" }, t("همه اشخاص")),
+      ...(hasWalkIn ? [h("option", { value: "__none__" }, type === "sale" ? t("مشتری متفرقه") : t("بدون طرف حساب"))] : []),
       ...partyEntries.map(([id, name]) => h("option", { value: String(id) }, toFaDigits(name)))
     );
     if (prev && (prev === "__none__" ? hasWalkIn : partyMap.has(Number(prev)))) partySelect.value = prev;
@@ -249,14 +249,14 @@ export function renderInvoiceList(view, type, initialPay = "") {
     const years = Array.isArray(res.years) ? res.years : [];
     const curYear = filters.year;
     yearSelect.replaceChildren(
-      h("option", { value: "" }, "همه سال‌ها"),
+      h("option", { value: "" }, t("همه سال‌ها")),
       ...years.map((y) => h("option", { value: String(y) }, toFaDigits(y)))
     );
     yearSelect.value = curYear;
 
     if (allInvoices.length === 0) {
       countEl.textContent = "";
-      listBox.replaceChildren(h("div", { class: "empty" }, filters.year ? "فاکتوری در این سال ثبت نشده است." : "هنوز فاکتوری ثبت نشده است."));
+      listBox.replaceChildren(h("div", { class: "empty" }, filters.year ? t("فاکتوری در این سال ثبت نشده است.") : t("هنوز فاکتوری ثبت نشده است.")));
       return;
     }
 
@@ -268,7 +268,7 @@ export function renderInvoiceList(view, type, initialPay = "") {
 
 function invoiceCard(inv) {
   const isVoid = inv.status === "void";
-  const noParty = inv.type === "sale" ? "مشتری متفرقه" : "بدون طرف حساب";
+  const noParty = inv.type === "sale" ? t("مشتری متفرقه") : t("بدون طرف حساب");
   // "settled" = the person's account reached zero after this invoice, so it counts as paid
   // even when the money was not linked to this invoice.
   const isPaid = !isVoid && ((inv.total > 0 && inv.paid >= inv.total) || inv.settled === true);
@@ -283,14 +283,14 @@ function invoiceCard(inv) {
     h("div", { class: "item-side" },
       formatMoney(inv.total),
       h("div", { class: "stmt-badges" },
-        isVoid ? h("span", { class: "badge void" }, "باطل") : null,
-        isPaid ? h("span", { class: "badge paid" }, "پرداخت شده") : null,
-        isPartial ? h("span", { class: "badge partial" }, "پرداخت ناقص") : null,
-        isUnpaid ? h("span", { class: "badge unpaid" }, "پرداخت نشده") : null,
+        isVoid ? h("span", { class: "badge void" }, t("باطل")) : null,
+        isPaid ? h("span", { class: "badge paid" }, t("پرداخت شده")) : null,
+        isPartial ? h("span", { class: "badge partial" }, t("پرداخت ناقص")) : null,
+        isUnpaid ? h("span", { class: "badge unpaid" }, t("پرداخت نشده")) : null,
         !isVoid && inv.type === "sale"
           ? (inv.shipped
-              ? h("span", { class: "badge shipped" }, "ارسال شده")
-              : h("span", { class: "badge unshipped" }, "ارسال نشده"))
+              ? h("span", { class: "badge shipped" }, t("ارسال شده"))
+              : h("span", { class: "badge unshipped" }, t("ارسال نشده")))
           : null
       )
     )
@@ -303,7 +303,7 @@ function invoiceCard(inv) {
 export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
   const cfg = CONFIG[type];
   const editing = editId !== undefined && editId !== null;
-  view.replaceChildren(h("div", { class: "empty" }, "در حال بارگذاری…"));
+  view.replaceChildren(h("div", { class: "empty" }, t("در حال بارگذاری…")));
 
   const requests = [
     api("/api/parties?role=" + cfg.partyRole),
@@ -316,7 +316,7 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
   if (failed) {
     view.replaceChildren(
       h("div", { class: "empty" }, errorText(failed.error)),
-      h("a", { class: "btn btn-block", href: "#/invoices/" + type }, "بازگشت")
+      h("a", { class: "btn btn-block", href: "#/invoices/" + type }, t("بازگشت"))
     );
     return;
   }
@@ -328,7 +328,7 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
   if (editing && (old.type !== type || old.status !== "active")) {
     view.replaceChildren(
       h("div", { class: "empty" }, errorText(old.status !== "active" ? "already_void" : "edit_not_allowed")),
-      h("a", { class: "btn btn-block", href: "#/invoices/" + editId }, "بازگشت")
+      h("a", { class: "btn btn-block", href: "#/invoices/" + editId }, t("بازگشت"))
     );
     return;
   }
@@ -368,7 +368,7 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
         variantId: it.variant_id,
         label:
           toFaDigits(it.product_name) + (it.variant_name ? " — " + toFaDigits(it.variant_name) : "") +
-          " (" + toFaDigits(it.unit) + ") — بایگانی‌شده",
+          " (" + toFaDigits(it.unit) + t(") — بایگانی‌شده"),
         unit: it.unit,
         price: it.unit_price,
       });
@@ -380,7 +380,7 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
   const picker = createPartyPicker({
     parties,
     allowNone: !cfg.partyRequired,
-    placeholder: cfg.partyRequired ? "نام را تایپ کنید…" : "مشتری متفرقه (بدون نام) — برای انتخاب، نام را تایپ کنید",
+    placeholder: cfg.partyRequired ? t("نام را تایپ کنید…") : t("مشتری متفرقه (بدون نام) — برای انتخاب، نام را تایپ کنید"),
     initial: editing && old.party_id !== null ? parties.find((p) => p.id === old.party_id) || null : (prePartyId ? parties.find((p) => p.id === prePartyId) || null : null),
   });
   const dateField = createDateField(editing ? old.invoice_date : todayIso());
@@ -398,57 +398,57 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
     : [{ variantId: null, qtyText: "", priceText: "", note: "", showNote: false, showMarkup: false }];
   const linesBox = h("div");
   const totalsBox = h("div", { class: "totals" });
-  const stickyTotalVal = h("span", null, "۰");
+  const stickyTotalVal = h("span", null, t("۰"));
   const stickyTotalBar = h("div", { class: "sticky-total-bar" },
-    h("span", null, "جمع نهایی فاکتور"),
+    h("span", null, t("جمع نهایی فاکتور")),
     stickyTotalVal
   );
 
   // Discount: a plain amount, or (sale invoices) a percent.
   let discountMode =
     editing && old.discount_percent_milli !== null && old.discount_percent_milli !== undefined ? "percent" : "amount";
-  const discountInput = h("input", { type: "text", inputmode: "decimal", placeholder: "۰", value:
+  const discountInput = h("input", { type: "text", inputmode: "decimal", placeholder: t("۰"), value:
     editing
       ? (discountMode === "percent"
-          ? formatQty(old.discount_percent_milli).replace("٫", "/")
+          ? formatQty(old.discount_percent_milli).replace(t("٫"), "/")
           : (old.discount > 0 ? formatAmount(old.discount) : ""))
       : undefined });
   const discountLabel = h("label", null, "");
   const defs = getAppDefaults();
-  const vatInput = h("input", { type: "text", inputmode: "numeric", placeholder: "۰",
+  const vatInput = h("input", { type: "text", inputmode: "numeric", placeholder: t("۰"),
     value: editing ? (old.vat_percent > 0 ? formatNumber(old.vat_percent) : undefined) : (defs.default_vat_percent > 0 ? formatNumber(defs.default_vat_percent) : undefined) });
-  const noteInput = h("textarea", { placeholder: "توضیحات کلی فاکتور (در چاپ نمایش داده می‌شود)…" }, editing ? toFaDigits(old.note) : "");
+  const noteInput = h("textarea", { placeholder: t("توضیحات کلی فاکتور (در چاپ نمایش داده می‌شود)…") }, editing ? toFaDigits(old.note) : "");
   let showInvoiceNote = !!(editing && old.note && old.note.trim());
-  const noteBox = h("div", { hidden: !showInvoiceNote, style: "margin-top:6px" }, h("label", { style: "margin-top:0" }, "توضیحات فاکتور"), noteInput);
+  const noteBox = h("div", { hidden: !showInvoiceNote, style: "margin-top:6px" }, h("label", { style: "margin-top:0" }, t("توضیحات فاکتور")), noteInput);
   const noteToggleBtn = h("button", {
     type: "button",
     class: "btn btn-small",
     onclick: () => {
       showInvoiceNote = !showInvoiceNote;
       noteBox.hidden = !showInvoiceNote;
-      noteToggleBtn.textContent = showInvoiceNote ? "بستن توضیحات فاکتور" : (noteInput.value.trim() ? "توضیحات فاکتور (دارد)" : "+ توضیحات فاکتور");
+      noteToggleBtn.textContent = showInvoiceNote ? t("بستن توضیحات فاکتور") : (noteInput.value.trim() ? t("توضیحات فاکتور (دارد)") : t("+ توضیحات فاکتور"));
       if (showInvoiceNote) noteInput.focus();
     },
-  }, showInvoiceNote ? "بستن توضیحات فاکتور" : "+ توضیحات فاکتور");
+  }, showInvoiceNote ? t("بستن توضیحات فاکتور") : t("+ توضیحات فاکتور"));
 
-  const privateNoteInput = h("textarea", { placeholder: "یادداشت شخصی (فقط در جزئیات نمایش داده می‌شود و چاپ نمی‌شود)…" }, editing ? toFaDigits(old.private_note || "") : "");
+  const privateNoteInput = h("textarea", { placeholder: t("یادداشت شخصی (فقط در جزئیات نمایش داده می‌شود و چاپ نمی‌شود)…") }, editing ? toFaDigits(old.private_note || "") : "");
   let showPrivateNote = !!(editing && old.private_note && old.private_note.trim());
-  const privateNoteBox = h("div", { hidden: !showPrivateNote, style: "margin-top:6px" }, h("label", { style: "margin-top:0" }, "یادداشت شخصی (چاپ نمی‌شود)"), privateNoteInput);
+  const privateNoteBox = h("div", { hidden: !showPrivateNote, style: "margin-top:6px" }, h("label", { style: "margin-top:0" }, t("یادداشت شخصی (چاپ نمی‌شود)")), privateNoteInput);
   const privateNoteToggleBtn = h("button", {
     type: "button",
     class: "btn btn-small",
     onclick: () => {
       showPrivateNote = !showPrivateNote;
       privateNoteBox.hidden = !showPrivateNote;
-      privateNoteToggleBtn.textContent = showPrivateNote ? "بستن یادداشت شخصی" : (privateNoteInput.value.trim() ? "یادداشت شخصی (دارد)" : "+ یادداشت شخصی");
+      privateNoteToggleBtn.textContent = showPrivateNote ? t("بستن یادداشت شخصی") : (privateNoteInput.value.trim() ? t("یادداشت شخصی (دارد)") : t("+ یادداشت شخصی"));
       if (showPrivateNote) privateNoteInput.focus();
     },
-  }, showPrivateNote ? "بستن یادداشت شخصی" : "+ یادداشت شخصی");
+  }, showPrivateNote ? t("بستن یادداشت شخصی") : t("+ یادداشت شخصی"));
   // Sale invoices: print the customer's account balance on the invoice (on by default).
   const showBalanceBox = h("input", { type: "checkbox", checked: editing ? !!old.show_balance : defs.default_show_balance });
   const msg = h("div", { class: "msg bad" });
   const saveButton = h("button", { type: "submit", class: "btn btn-primary btn-block" },
-    editing ? "ذخیره‌ی تغییرات" : "ثبت فاکتور");
+    editing ? t("ذخیره‌ی تغییرات") : t("ثبت فاکتور"));
 
   function choiceById(id) {
     return choices.find((c) => c.variantId === id);
@@ -456,7 +456,7 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
 
   function refreshDiscountLabel() {
     discountLabel.textContent =
-      discountMode === "percent" ? "تخفیف (درصد)" : "تخفیف (" + currencyLabel() + ")";
+      discountMode === "percent" ? t("تخفیف (درصد)") : t("تخفیف (") + currencyLabel() + ")";
   }
   refreshDiscountLabel();
 
@@ -512,7 +512,7 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
     lines.forEach((l, i) => {
       if (totalEls[i]) {
         totalEls[i].textContent =
-          c.lineTotals[i] === null ? "جمع ردیف: —" : "جمع ردیف: " + formatMoney(c.lineTotals[i]);
+          c.lineTotals[i] === null ? t("جمع ردیف: —") : t("جمع ردیف: ") + formatMoney(c.lineTotals[i]);
       }
       if (cfg.showStock && stockEls[i]) {
         const ch = l.variantId ? choiceById(l.variantId) : null;
@@ -521,18 +521,18 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
         const unit = toFaDigits(ch.unit);
         const over = requested.get(l.variantId) > stock;
         stockEls[i].textContent =
-          (editing ? "موجودی (بدون احتساب این فاکتور): " : "موجودی فعلی: ") + formatQty(stock) + " " + unit +
-          (over ? " — هشدار: مقدار فروش از موجودی بیشتر است (فروش ثبت می‌شود و موجودی منفی می‌شود)" : "");
+          (editing ? t("موجودی (بدون احتساب این فاکتور): ") : t("موجودی فعلی: ")) + formatQty(stock) + " " + unit +
+          (over ? t(" — هشدار: مقدار فروش از موجودی بیشتر است (فروش ثبت می‌شود و موجودی منفی می‌شود)") : "");
         stockEls[i].className = "stock-note" + (over ? " warn" : "");
       }
     });
     const row = (label, value, cls) =>
       h("div", { class: "tline" + (cls ? " " + cls : "") }, h("span", null, label), h("span", null, value));
     totalsBox.replaceChildren(
-      row("جمع ردیف‌ها", formatMoney(c.subtotal)),
-      row(c.percentMilli !== null ? "تخفیف (" + formatPercent(c.percentMilli) + ")" : "تخفیف", formatMoney(c.discount)),
-      row("مالیات (" + formatNumber(c.vatPercent) + "٪)", formatMoney(c.vat)),
-      row("مبلغ نهایی", formatMoney(c.total), "grand")
+      row(t("جمع ردیف‌ها"), formatMoney(c.subtotal)),
+      row(c.percentMilli !== null ? t("تخفیف (") + formatPercent(c.percentMilli) + ")" : t("تخفیف"), formatMoney(c.discount)),
+      row(t("مالیات (") + formatNumber(c.vatPercent) + t("٪)"), formatMoney(c.vat)),
+      row(t("مبلغ نهایی"), formatMoney(c.total), "grand")
     );
     stickyTotalVal.textContent = formatMoney(c.total);
   }
@@ -552,12 +552,12 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
           },
         }).el;
         const qtyInput = h("input", {
-          type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "۰",
+          type: "text", inputmode: "decimal", autocomplete: "off", placeholder: t("۰"),
           value: l.qtyText,
           oninput: (e) => { l.qtyText = e.target.value; updateTotals(); },
         });
         const priceInput = h("input", {
-          type: "text", inputmode: "numeric", autocomplete: "off", placeholder: "۰",
+          type: "text", inputmode: "numeric", autocomplete: "off", placeholder: t("۰"),
           value: l.priceText,
           oninput: (e) => { l.priceText = e.target.value; updatePriceStyle(); updateTotals(); },
         });
@@ -584,7 +584,7 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
 
         // Percentage markup toggle & inline input next to unit price (for this invoice only)
         const markupInput = h("input", {
-          type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "درصد افزایش (مثلاً ۱۰)",
+          type: "text", inputmode: "decimal", autocomplete: "off", placeholder: t("درصد افزایش (مثلاً ۱۰)"),
         });
         const applyMarkup = () => {
           const pctMilli = parseQty(markupInput.value);
@@ -612,12 +612,12 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
         });
         const markupBox = h("div", { class: "inline-markup-box", hidden: !l.showMarkup },
           markupInput,
-          h("button", { type: "button", class: "btn btn-primary btn-small", onclick: applyMarkup }, "اعمال")
+          h("button", { type: "button", class: "btn btn-primary btn-small", onclick: applyMarkup }, t("اعمال"))
         );
         const markupBtn = h("button", {
           type: "button",
           class: "btn btn-small btn-inline-plus",
-          title: "افزودن درصد به قیمت واحد",
+          title: t("افزودن درصد به قیمت واحد"),
           onclick: () => {
             l.showMarkup = !l.showMarkup;
             markupBox.hidden = !l.showMarkup;
@@ -627,7 +627,7 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
 
         // Per-item note toggle & input
         const itemNoteInput = h("input", {
-          type: "text", autocomplete: "off", placeholder: "توضیحات این ردیف (اختیاری)…",
+          type: "text", autocomplete: "off", placeholder: t("توضیحات این ردیف (اختیاری)…"),
           value: l.note || "",
           oninput: (e) => { l.note = e.target.value; },
         });
@@ -638,17 +638,17 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
           onclick: () => {
             l.showNote = !l.showNote;
             itemNoteBox.hidden = !l.showNote;
-            itemNoteBtn.textContent = l.showNote ? "بستن توضیحات" : (l.note && l.note.trim() ? "توضیحات (دارد)" : "+ توضیحات");
+            itemNoteBtn.textContent = l.showNote ? t("بستن توضیحات") : (l.note && l.note.trim() ? t("توضیحات (دارد)") : t("+ توضیحات"));
             if (l.showNote) itemNoteInput.focus();
           },
-        }, l.showNote ? "بستن توضیحات" : (l.note && l.note.trim() ? "توضیحات (دارد)" : "+ توضیحات"));
+        }, l.showNote ? t("بستن توضیحات") : (l.note && l.note.trim() ? t("توضیحات (دارد)") : t("+ توضیحات")));
 
         return h("div", { class: "line-card" },
           itemControl,
           h("div", { class: "row" },
-            h("div", null, h("label", null, "مقدار" + (l.variantId && choiceById(l.variantId) ? " (" + toFaDigits(choiceById(l.variantId).unit) + ")" : "")), qtyInput),
+            h("div", null, h("label", null, t("مقدار") + (l.variantId && choiceById(l.variantId) ? " (" + toFaDigits(choiceById(l.variantId).unit) + ")" : "")), qtyInput),
             h("div", null,
-              h("label", null, "قیمت واحد (" + currencyLabel() + ")"),
+              h("label", null, t("قیمت واحد (") + currencyLabel() + ")"),
               h("div", { class: "price-input-wrap" }, priceInput, markupBtn),
               markupBox,
               priceWords)),
@@ -661,7 +661,7 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
               ? h("button", {
                   type: "button", class: "btn btn-danger btn-small",
                   onclick: () => { lines.splice(index, 1); drawLines(); },
-                }, "حذف ردیف")
+                }, t("حذف ردیف"))
               : null
           )
         );
@@ -694,7 +694,7 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
   }
   let discountModeBox = null;
   if (cfg.percentDiscount) {
-    for (const [mode, label] of [["amount", "مبلغ ثابت"], ["percent", "درصد"]]) {
+    for (const [mode, label] of [["amount", t("مبلغ ثابت")], ["percent", t("درصد")]]) {
       const el = h("button", {
         type: "button", class: "chip" + (mode === discountMode ? " active" : ""),
         onclick: () => setMode(mode),
@@ -708,13 +708,13 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
     const backdrop = h("div", { class: "modal-backdrop" });
     const close = () => backdrop.remove();
     backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
-    const nameIn = h("input", { type: "text", autocomplete: "off", placeholder: "نام " + cfg.partyLabel });
-    const phoneIn = h("input", { type: "text", inputmode: "tel", autocomplete: "off", placeholder: "شماره تماس (اختیاری)" });
+    const nameIn = h("input", { type: "text", autocomplete: "off", placeholder: t("نام ") + cfg.partyLabel });
+    const phoneIn = h("input", { type: "text", inputmode: "tel", autocomplete: "off", placeholder: t("شماره تماس (اختیاری)") });
     const qMsg = h("div", { class: "msg bad" });
-    const subBtn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "ثبت و انتخاب");
+    const subBtn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, t("ثبت و انتخاب"));
     const qForm = h("form", { autocomplete: "off" },
-      h("label", null, "نام"), nameIn,
-      h("label", null, "تلفن (اختیاری)"), phoneIn,
+      h("label", null, t("نام")), nameIn,
+      h("label", null, t("تلفن (اختیاری)")), phoneIn,
       subBtn, qMsg
     );
     qForm.addEventListener("submit", async (e) => {
@@ -736,8 +736,8 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
     });
     backdrop.append(h("div", { class: "modal-sheet" },
       h("div", { class: "summary-header" },
-        h("h2", { class: "section-title", style: "margin:0" }, "افزودن سریع " + cfg.partyLabel),
-        h("button", { type: "button", class: "btn btn-small", onclick: close }, "بستن")),
+        h("h2", { class: "section-title", style: "margin:0" }, t("افزودن سریع ") + cfg.partyLabel),
+        h("button", { type: "button", class: "btn btn-small", onclick: close }, t("بستن"))),
       qForm
     ));
     document.body.append(backdrop);
@@ -748,16 +748,16 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
     const backdrop = h("div", { class: "modal-backdrop" });
     const close = () => backdrop.remove();
     backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
-    const nameIn = h("input", { type: "text", autocomplete: "off", placeholder: "نام کالا" });
-    const unitIn = h("input", { type: "text", autocomplete: "off", value: toFaDigits(defs.default_unit || "عدد") });
-    const priceIn = h("input", { type: "text", inputmode: "numeric", autocomplete: "off", placeholder: "۰" });
+    const nameIn = h("input", { type: "text", autocomplete: "off", placeholder: t("نام کالا") });
+    const unitIn = h("input", { type: "text", autocomplete: "off", value: toFaDigits(defs.default_unit || t("عدد")) });
+    const priceIn = h("input", { type: "text", inputmode: "numeric", autocomplete: "off", placeholder: t("۰") });
     const qMsg = h("div", { class: "msg bad" });
-    const subBtn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "ثبت و افزودن به فاکتور");
+    const subBtn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, t("ثبت و افزودن به فاکتور"));
     const qForm = h("form", { autocomplete: "off" },
-      h("label", null, "نام کالا (" + (cfg.kind === "raw" ? "ماده اولیه" : "محصول نهایی") + ")"), nameIn,
+      h("label", null, t("نام کالا (") + (cfg.kind === "raw" ? t("ماده اولیه") : t("محصول نهایی")) + ")"), nameIn,
       h("div", { class: "row" },
-        h("div", null, h("label", null, "واحد"), unitIn),
-        h("div", null, h("label", null, "قیمت پیش‌فرض (" + currencyLabel() + ")"), priceIn)),
+        h("div", null, h("label", null, t("واحد")), unitIn),
+        h("div", null, h("label", null, t("قیمت پیش‌فرض (") + currencyLabel() + ")"), priceIn)),
       subBtn, qMsg
     );
     qForm.addEventListener("submit", async (e) => {
@@ -801,8 +801,8 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
     });
     backdrop.append(h("div", { class: "modal-sheet" },
       h("div", { class: "summary-header" },
-        h("h2", { class: "section-title", style: "margin:0" }, "افزودن سریع کالا"),
-        h("button", { type: "button", class: "btn btn-small", onclick: close }, "بستن")),
+        h("h2", { class: "section-title", style: "margin:0" }, t("افزودن سریع کالا")),
+        h("button", { type: "button", class: "btn btn-small", onclick: close }, t("بستن"))),
       qForm
     ));
     document.body.append(backdrop);
@@ -812,9 +812,9 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
   const form = h("form", { class: "card", autocomplete: "off" },
     h("div", { class: "summary-header" },
       h("label", { style: "margin:0" }, cfg.partyLabel),
-      h("button", { type: "button", class: "btn btn-small", onclick: openQuickPartyModal }, "+ شخص جدید")),
+      h("button", { type: "button", class: "btn btn-small", onclick: openQuickPartyModal }, t("+ شخص جدید"))),
     picker.el,
-    h("label", null, "تاریخ"), dateField.el,
+    h("label", null, t("تاریخ")), dateField.el,
     h("label", null, cfg.rowsLabel),
     linesBox,
     h("div", { class: "btn-row" },
@@ -824,26 +824,26 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
           lines.push({ variantId: null, qtyText: "", priceText: "", note: "", showNote: false, showMarkup: false });
           drawLines();
         },
-      }, "+ افزودن ردیف"),
+      }, t("+ افزودن ردیف")),
       h("button", {
         type: "button",
         class: "btn btn-small",
         onclick: async () => {
-          if (!(await confirmModal("هشدار: با این دکمه یک کالای جدید برای همیشه به لیست کالاهای برنامه اضافه می‌شود (نه ردیف جدید در فاکتور). آیا می‌خواهید کالای جدید بسازید؟", { danger: false }))) return;
+          if (!(await confirmModal(t("هشدار: با این دکمه یک کالای جدید برای همیشه به لیست کالاهای برنامه اضافه می‌شود (نه ردیف جدید در فاکتور). آیا می‌خواهید کالای جدید بسازید؟"), { danger: false }))) return;
           openQuickProductModal();
         },
-      }, "+ کالای جدید")),
-    h("label", null, "نوع تخفیف"),
-    discountModeBox || h("div", { class: "hint" }, "تخفیف به مبلغ ثابت است."),
+      }, t("+ کالای جدید"))),
+    h("label", null, t("نوع تخفیف")),
+    discountModeBox || h("div", { class: "hint" }, t("تخفیف به مبلغ ثابت است.")),
     h("div", { class: "row" },
       h("div", null, discountLabel, discountInput, discountWords),
-      h("div", null, h("label", null, "مالیات بر ارزش افزوده (٪)"), vatInput)),
-    h("div", { class: "hint" }, "تخفیف و مالیات اختیاری هستند. اگر نمی‌خواهید، خالی بگذارید."),
+      h("div", null, h("label", null, t("مالیات بر ارزش افزوده (٪)")), vatInput)),
+    h("div", { class: "hint" }, t("تخفیف و مالیات اختیاری هستند. اگر نمی‌خواهید، خالی بگذارید.")),
     h("div", { class: "btn-row", style: "margin-top:12px" }, noteToggleBtn, privateNoteToggleBtn),
     noteBox,
     privateNoteBox,
     cfg.percentDiscount
-      ? h("label", { class: "check-row" }, showBalanceBox, "چاپ مانده حساب مشتری روی فاکتور")
+      ? h("label", { class: "check-row" }, showBalanceBox, t("چاپ مانده حساب مشتری روی فاکتور"))
       : null,
     totalsBox,
     saveButton,
@@ -860,7 +860,7 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
     const c = compute();
     if (!c.ok) {
       msg.className = "msg bad";
-      msg.textContent = "مقدار و قیمت همه‌ی ردیف‌ها، تخفیف و مالیات را درست وارد کنید.";
+      msg.textContent = t("مقدار و قیمت همه‌ی ردیف‌ها، تخفیف و مالیات را درست وارد کنید.");
       return;
     }
     const chosen = picker.resolve();
@@ -888,7 +888,7 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
     };
     saveButton.disabled = true;
     msg.className = "msg ok";
-    msg.textContent = "لطفاً صبر کنید…";
+    msg.textContent = t("لطفاً صبر کنید…");
     const res = editing
       ? await api("/api/invoices/" + editId, "PUT", payload)
       : await api("/api/invoices", "POST", payload);
@@ -907,11 +907,11 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
       editing ? cfg.editTitle + " " + invoiceNumber(old) : cfg.title),
     ...(editing
       ? [h("p", { class: "note" },
-          "با ذخیره‌ی تغییرات، موجودی انبار به‌صورت خودکار اصلاح می‌شود (فقط اختلاف قبل و بعد ثبت می‌شود).")]
+          t("با ذخیره‌ی تغییرات، موجودی انبار به‌صورت خودکار اصلاح می‌شود (فقط اختلاف قبل و بعد ثبت می‌شود)."))]
       : []),
     stickyTotalBar,
     form,
-    h("a", { class: "btn btn-block", href: editing ? "#/invoices/" + editId : "#/invoices/" + type }, "انصراف")
+    h("a", { class: "btn btn-block", href: editing ? "#/invoices/" + editId : "#/invoices/" + type }, t("انصراف"))
   );
 }
 
@@ -919,12 +919,12 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
 // Detail
 // ---------------------------------------------------------------------------
 export async function renderInvoiceDetail(view, id) {
-  view.replaceChildren(h("div", { class: "empty" }, "در حال بارگذاری…"));
+  view.replaceChildren(h("div", { class: "empty" }, t("در حال بارگذاری…")));
   const [res, settingsRes] = await Promise.all([api("/api/invoices/" + id), api("/api/settings")]);
   if (!res.ok) {
     view.replaceChildren(
       h("div", { class: "empty" }, errorText(res.error)),
-      h("a", { class: "btn btn-block", href: "#/invoices" }, "بازگشت")
+      h("a", { class: "btn btn-block", href: "#/invoices" }, t("بازگشت"))
     );
     return;
   }
@@ -952,71 +952,71 @@ export async function renderInvoiceDetail(view, id) {
   const totalRow = (label, value, cls) =>
     h("div", { class: "tline" + (cls ? " " + cls : "") }, h("span", null, label), h("span", null, value));
 
-  const partyLabel = inv.type === "purchase" ? "تأمین‌کننده" : "مشتری";
-  const noParty = inv.type === "sale" ? "مشتری متفرقه" : "—";
+  const partyLabel = inv.type === "purchase" ? t("تأمین‌کننده") : t("مشتری");
+  const noParty = inv.type === "sale" ? t("مشتری متفرقه") : "—";
   const hasPercent = inv.discount_percent_milli !== null && inv.discount_percent_milli !== undefined;
 
   const parts = [
     h("h1", { class: "page-title" },
       TYPE_LABEL[inv.type] + " " + invoiceNumber(inv), " ",
-      isVoid ? h("span", { class: "badge void" }, "باطل") : null),
+      isVoid ? h("span", { class: "badge void" }, t("باطل")) : null),
     h("div", { class: "card" },
       kv(partyLabel, inv.party_name ? toFaDigits(inv.party_name) : noParty),
-      kv("تاریخ", jalaliText(inv.invoice_date)),
-      inv.note ? kv("توضیحات", toFaDigits(inv.note)) : null,
-      inv.private_note ? kv("یادداشت شخصی (چاپ نمی‌شود)", toFaDigits(inv.private_note)) : null,
+      kv(t("تاریخ"), jalaliText(inv.invoice_date)),
+      inv.note ? kv(t("توضیحات"), toFaDigits(inv.note)) : null,
+      inv.private_note ? kv(t("یادداشت شخصی (چاپ نمی‌شود)"), toFaDigits(inv.private_note)) : null,
       h("div", { class: "table-wrap" },
         h("table", { class: "items" },
           h("thead", null, h("tr", null,
-            h("th", null, "ردیف"),
-            h("th", null, "کالا"), h("th", null, "مقدار"),
-            h("th", null, "قیمت واحد (" + currencyLabel() + ")"), h("th", null, "جمع (" + currencyLabel() + ")"))),
+            h("th", null, t("ردیف")),
+            h("th", null, t("کالا")), h("th", null, t("مقدار")),
+            h("th", null, t("قیمت واحد (") + currencyLabel() + ")"), h("th", null, t("جمع (") + currencyLabel() + ")"))),
           h("tbody", null, rows))),
       h("div", { class: "totals" },
-        (inv.discount > 0 || inv.vat_percent > 0) ? totalRow("جمع ردیف‌ها", formatMoney(inv.subtotal)) : null,
+        (inv.discount > 0 || inv.vat_percent > 0) ? totalRow(t("جمع ردیف‌ها"), formatMoney(inv.subtotal)) : null,
         inv.discount > 0
-          ? totalRow(hasPercent ? "تخفیف (" + formatPercent(inv.discount_percent_milli) + ")" : "تخفیف", formatMoney(inv.discount))
+          ? totalRow(hasPercent ? t("تخفیف (") + formatPercent(inv.discount_percent_milli) + ")" : t("تخفیف"), formatMoney(inv.discount))
           : null,
-        inv.vat_percent > 0 ? totalRow("مالیات (" + formatNumber(inv.vat_percent) + "٪)", formatMoney(inv.vat)) : null,
-        totalRow("مبلغ نهایی", formatMoney(inv.total), "grand"),
+        inv.vat_percent > 0 ? totalRow(t("مالیات (") + formatNumber(inv.vat_percent) + t("٪)"), formatMoney(inv.vat)) : null,
+        totalRow(t("مبلغ نهایی"), formatMoney(inv.total), "grand"),
         inv.party_id && !isVoid
-          ? totalRow(inv.type === "sale" ? "دریافت‌شده برای این فاکتور" : "پرداخت‌شده برای این فاکتور", formatMoney(inv.paid))
+          ? totalRow(inv.type === "sale" ? t("دریافت‌شده برای این فاکتور") : t("پرداخت‌شده برای این فاکتور"), formatMoney(inv.paid))
           : null,
         inv.party_id && !isVoid
-          ? totalRow("باقی‌مانده این فاکتور", formatMoney(inv.settled ? 0 : Math.max(inv.total - inv.paid, 0)))
+          ? totalRow(t("باقی‌مانده این فاکتور"), formatMoney(inv.settled ? 0 : Math.max(inv.total - inv.paid, 0)))
           : null)
     ),
   ];
   if (inv.edited_at) {
     const when = new Date(inv.edited_at).toLocaleDateString("fa-IR", { timeZone: "Asia/Tehran" });
-    parts.push(h("p", { class: "note" }, "این فاکتور ویرایش شده است (آخرین ویرایش: " + when + ")."));
+    parts.push(h("p", { class: "note" }, t("این فاکتور ویرایش شده است (آخرین ویرایش: ") + when + ")."));
   }
 
   // Output (PDF / image / print) works for every invoice (a void one gets a "باطل" mark).
   parts.push(h("div", { class: "btn-row" },
     h("button", { type: "button", class: "btn btn-primary", onclick: () => openInvoiceOutput(inv, printSettings) },
-      "خروجی فاکتور (PDF / تصویر / چاپ)")));
+      t("خروجی فاکتور (PDF / تصویر / چاپ)"))));
 
   if (isVoid) {
-    parts.push(h("p", { class: "note" }, "این فاکتور باطل شده و اثر آن روی موجودی برگردانده شده است."));
+    parts.push(h("p", { class: "note" }, t("این فاکتور باطل شده و اثر آن روی موجودی برگردانده شده است.")));
   } else {
     if (inv.party_id) {
       const dir = inv.type === "sale" ? "in" : "out";
       parts.push(h("a", {
         class: "btn btn-block",
         href: "#/payments/new/" + dir + "?party=" + inv.party_id + "&invoice=" + inv.id,
-      }, inv.type === "sale" ? "ثبت دریافت برای این فاکتور" : "ثبت پرداخت برای این فاکتور"));
-      parts.push(h("a", { class: "btn btn-block", href: "#/accounts/" + inv.party_id }, "حساب این شخص"));
+      }, inv.type === "sale" ? t("ثبت دریافت برای این فاکتور") : t("ثبت پرداخت برای این فاکتور")));
+      parts.push(h("a", { class: "btn btn-block", href: "#/accounts/" + inv.party_id }, t("حساب این شخص")));
     }
     if (inv.type === "sale") {
-      parts.push(h("a", { class: "btn btn-block", href: "#/invoices/" + inv.id + "/edit" }, "ویرایش فاکتور"));
+      parts.push(h("a", { class: "btn btn-block", href: "#/invoices/" + inv.id + "/edit" }, t("ویرایش فاکتور")));
     }
     const voidButton = h("button", {
       type: "button",
       class: "btn btn-danger btn-block",
       onclick: async () => {
         const ok = await confirmModal(
-          "این فاکتور باطل شود؟ موجودی انبار به حالت قبل از این فاکتور برمی‌گردد و این کار قابل بازگشت نیست."
+          t("این فاکتور باطل شود؟ موجودی انبار به حالت قبل از این فاکتور برمی‌گردد و این کار قابل بازگشت نیست.")
         );
         if (!ok) return;
         voidButton.disabled = true;
@@ -1029,14 +1029,14 @@ export async function renderInvoiceDetail(view, id) {
         toast("فاکتور باطل شد");
         renderInvoiceDetail(view, id);
       },
-    }, "ابطال فاکتور");
+    }, t("ابطال فاکتور"));
     parts.push(voidButton);
     parts.push(h("p", { class: "note" },
       inv.type === "sale"
-        ? "ویرایش یا ابطال فاکتور فروش، موجودی انبار را خودکار درست می‌کند."
-        : "فاکتور خرید قابل ویرایش نیست. اگر اشتباهی هست، آن را باطل کنید و فاکتور جدید بزنید."));
+        ? t("ویرایش یا ابطال فاکتور فروش، موجودی انبار را خودکار درست می‌کند.")
+        : t("فاکتور خرید قابل ویرایش نیست. اگر اشتباهی هست، آن را باطل کنید و فاکتور جدید بزنید.")));
   }
-  parts.push(h("a", { class: "btn btn-block", href: "#/invoices/" + inv.type }, "بازگشت به لیست"));
+  parts.push(h("a", { class: "btn btn-block", href: "#/invoices/" + inv.type }, t("بازگشت به لیست")));
   view.replaceChildren(...parts);
 }
 
@@ -1058,9 +1058,9 @@ export function renderShippingList(view, initialFilter = "all") {
   const countEl = h("div", { class: "hint", style: "margin-bottom:6px" });
 
   const filterChips = [
-    ["all", "همه"],
-    ["unshipped", "ارسال نشده"],
-    ["shipped", "ارسال شده"],
+    ["all", t("همه")],
+    ["unshipped", t("ارسال نشده")],
+    ["shipped", t("ارسال شده")],
   ].map(([val, label]) =>
     h("button", {
       type: "button",
@@ -1076,7 +1076,7 @@ export function renderShippingList(view, initialFilter = "all") {
 
   const searchToggle = createSearchToggle({
     value: query,
-    placeholder: "جستجوی نام مشتری یا شماره فاکتور…",
+    placeholder: t("جستجوی نام مشتری یا شماره فاکتور…"),
     onInput: debounce((val) => { query = val.trim(); saveRouteState(shipStateKey, { filter, q: query }); draw(); }, 150),
   });
 
@@ -1084,7 +1084,7 @@ export function renderShippingList(view, initialFilter = "all") {
     type: "button",
     class: "btn btn-primary btn-small",
     onclick: async () => {
-      if (!(await confirmModal("آیا مطمئن هستید همهٔ فاکتورهای فروش به حالت «ارسال شده» تغییر کنند؟"))) return;
+      if (!(await confirmModal(t("آیا مطمئن هستید همهٔ فاکتورهای فروش به حالت «ارسال شده» تغییر کنند؟")))) return;
       shipAllBtn.disabled = true;
       const res = await api("/api/invoices/ship-all", "POST", {});
       shipAllBtn.disabled = false;
@@ -1093,11 +1093,11 @@ export function renderShippingList(view, initialFilter = "all") {
       toast("همهٔ سفارشات ارسال شد");
       draw();
     },
-  }, "همه سفارشات ارسال شد");
+  }, t("همه سفارشات ارسال شد"));
 
   view.replaceChildren(
-    renderSubnav([["sale", "#/invoices/sale", "فاکتور فروش"], ["purchase", "#/invoices/purchase", "فاکتور خرید"], ["shipping", "#/invoices/shipping", "وضعیت ارسال"], ["returns", "#/returns", "مرجوعی فروش"]], "shipping"),
-    h("h1", { class: "page-title" }, "وضعیت ارسال سفارشات"),
+    renderSubnav([["sale", "#/invoices/sale", t("فاکتور فروش")], ["purchase", "#/invoices/purchase", t("فاکتور خرید")], ["shipping", "#/invoices/shipping", t("وضعیت ارسال")], ["returns", "#/returns", t("مرجوعی فروش")]], "shipping"),
+    h("h1", { class: "page-title" }, t("وضعیت ارسال سفارشات")),
     h("div", { class: "toolbar" }, searchToggle.button, shipAllBtn),
     searchToggle.bar,
     h("div", { class: "chips" }, ...filterChips),
@@ -1111,7 +1111,7 @@ export function renderShippingList(view, initialFilter = "all") {
     btn.disabled = false;
     if (!res.ok) { toast(errorText(res.error)); return; }
     inv.shipped = nextShipped;
-    toast(nextShipped ? "به حالت ارسال‌شده تغییر کرد" : "به حالت ارسال‌نشده برگشت");
+    toast(nextShipped ? t("به حالت ارسال‌شده تغییر کرد") : t("به حالت ارسال‌نشده برگشت"));
     draw();
   }
 
@@ -1126,9 +1126,9 @@ export function renderShippingList(view, initialFilter = "all") {
       }
       return true;
     });
-    countEl.textContent = "نمایش " + toFaDigits(rows.length) + " از " + toFaDigits(allInvoices.length) + " فاکتور فروش";
+    countEl.textContent = t("نمایش ") + toFaDigits(rows.length) + t(" از ") + toFaDigits(allInvoices.length) + t(" فاکتور فروش");
     if (rows.length === 0) {
-      listBox.replaceChildren(h("div", { class: "empty" }, "فاکتوری با این مشخصات پیدا نشد."));
+      listBox.replaceChildren(h("div", { class: "empty" }, t("فاکتوری با این مشخصات پیدا نشد.")));
       return;
     }
     listBox.replaceChildren(
@@ -1141,16 +1141,16 @@ export function renderShippingList(view, initialFilter = "all") {
             e.preventDefault();
             toggleShipped(inv, !shipped, actionBtn);
           },
-        }, shipped ? "↩ برگشت به ارسال نشده" : "✓ ثبت به عنوان ارسال شده");
+        }, shipped ? t("↩ برگشت به ارسال نشده") : t("✓ ثبت به عنوان ارسال شده"));
 
         return h("div", { class: "item ship-item" },
           h("div", { class: "ship-item-top" },
             h("a", { class: "ship-item-info", href: "#/invoices/" + inv.id },
-              h("div", { class: "item-title" }, "فاکتور فروش " + invoiceNumber(inv)),
+              h("div", { class: "item-title" }, t("فاکتور فروش ") + invoiceNumber(inv)),
               h("div", { class: "item-sub" },
-                (inv.party_name ? toFaDigits(inv.party_name) : "مشتری متفرقه") + " · " + jalaliText(inv.invoice_date) + " · " + formatMoney(inv.total))
+                (inv.party_name ? toFaDigits(inv.party_name) : t("مشتری متفرقه")) + " · " + jalaliText(inv.invoice_date) + " · " + formatMoney(inv.total))
             ),
-            h("span", { class: "badge " + (shipped ? "shipped" : "unshipped") }, shipped ? "ارسال شده" : "ارسال نشده")
+            h("span", { class: "badge " + (shipped ? "shipped" : "unshipped") }, shipped ? t("ارسال شده") : t("ارسال نشده"))
           ),
           h("div", { class: "ship-item-actions" }, actionBtn)
         );
@@ -1161,7 +1161,7 @@ export function renderShippingList(view, initialFilter = "all") {
             class: "btn btn-block",
             disabled: loadingMore,
             onclick: () => load(false),
-          }, loadingMore ? "در حال بارگذاری…" : "نمایش بیشتر")]
+          }, loadingMore ? t("در حال بارگذاری…") : t("نمایش بیشتر"))]
         : [])
     );
   }

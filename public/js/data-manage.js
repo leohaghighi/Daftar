@@ -4,46 +4,46 @@
 // Supports opening item detail pages with full state + scroll restoration on return.
 
 import { api } from "./api.js";
-import { h, toFaDigits, normalizeDigits, formatNumber, formatMoney, errorText, toast, debounce , skeletonList } from "./util.js";
+import { h, toFaDigits, normalizeDigits, formatNumber, formatMoney, errorText, toast, debounce, skeletonList, t } from "./util.js";
 import { isoToJalali } from "./jalali.js";
 
 const TABS = [
-  { id: "parties", label: "اشخاص" },
-  { id: "products", label: "کالاها" },
-  { id: "employees", label: "کارکنان" },
-  { id: "expenses", label: "هزینه‌ها" },
-  { id: "import", label: "ورود از پشتیبان" },
+  { id: "parties", label: t("اشخاص") },
+  { id: "products", label: t("کالاها") },
+  { id: "employees", label: t("کارکنان") },
+  { id: "expenses", label: t("هزینه‌ها") },
+  { id: "import", label: t("ورود از پشتیبان") },
 ];
 
 const EXPENSE_CATEGORIES = {
-  general: "عمومی",
-  rent: "اجاره",
-  utilities: "آب و برق و گاز",
-  shipping: "حمل و نقل",
-  packaging: "بسته‌بندی",
-  repairs: "تعمیرات",
-  tools: "ابزار",
-  consumables: "مصرفی",
+  general: t("عمومی"),
+  rent: t("اجاره"),
+  utilities: t("آب و برق و گاز"),
+  shipping: t("حمل و نقل"),
+  packaging: t("بسته‌بندی"),
+  repairs: t("تعمیرات"),
+  tools: t("ابزار"),
+  consumables: t("مصرفی"),
 };
 
-const PAY_METHODS = { cash: "نقد", card: "کارت / واریز", other: "سایر" };
+const PAY_METHODS = { cash: t("نقد"), card: t("کارت / واریز"), other: t("سایر") };
 
 const DELETE_WARNINGS = {
   parties:
-    "هشدار مهم: با پاک کردن اشخاص انتخاب‌شده، همهٔ فاکتورهای خرید و فروش، برگه‌های مرجوعی، دریافت/پرداخت‌ها و حرکات موجودی مربوط به آن فاکتورها هم برای همیشه پاک می‌شوند و موجودی انبار تغییریافته برگردانده نمی‌شود. اگر می‌خواهید سوابق حفظ شوند از «بایگانی» استفاده کنید.",
+    t("هشدار مهم: با پاک کردن اشخاص انتخاب‌شده، همهٔ فاکتورهای خرید و فروش، برگه‌های مرجوعی، دریافت/پرداخت‌ها و حرکات موجودی مربوط به آن فاکتورها هم برای همیشه پاک می‌شوند و موجودی انبار تغییریافته برگردانده نمی‌شود. اگر می‌خواهید سوابق حفظ شوند از «بایگانی» استفاده کنید."),
   products:
-    "هشدار مهم: با پاک کردن کالاهای انتخاب‌شده، همهٔ تنوع‌ها، تاریخچهٔ قیمت، حرکات انبار و ردیف‌های مربوط به آن‌ها در فاکتورها و مرجوعی‌ها برای همیشه پاک می‌شوند و فاکتورهایی که بدون ردیف بمانند هم حذف خواهند شد. برای حفظ سوابق از «بایگانی» استفاده کنید.",
+    t("هشدار مهم: با پاک کردن کالاهای انتخاب‌شده، همهٔ تنوع‌ها، تاریخچهٔ قیمت، حرکات انبار و ردیف‌های مربوط به آن‌ها در فاکتورها و مرجوعی‌ها برای همیشه پاک می‌شوند و فاکتورهایی که بدون ردیف بمانند هم حذف خواهند شد. برای حفظ سوابق از «بایگانی» استفاده کنید."),
   employees:
-    "هشدار مهم: با پاک کردن کارکنان انتخاب‌شده، همهٔ سوابق کارکرد ماهانه و پرداخت‌های حقوق آن‌ها هم برای همیشه پاک می‌شوند. برای حفظ سوابق از «بایگانی» استفاده کنید.",
+    t("هشدار مهم: با پاک کردن کارکنان انتخاب‌شده، همهٔ سوابق کارکرد ماهانه و پرداخت‌های حقوق آن‌ها هم برای همیشه پاک می‌شوند. برای حفظ سوابق از «بایگانی» استفاده کنید."),
   expenses:
-    "هشدار مهم: با پاک کردن هزینه‌های انتخاب‌شده، ردیف آن‌ها برای همیشه از سیستم حذف می‌شود و در گزارش‌های مالی هم دیگر نمایش داده نمی‌شوند. اگر می‌خواهید سابقه باقی بماند از «ابطال» استفاده کنید.",
+    t("هشدار مهم: با پاک کردن هزینه‌های انتخاب‌شده، ردیف آن‌ها برای همیشه از سیستم حذف می‌شود و در گزارش‌های مالی هم دیگر نمایش داده نمی‌شوند. اگر می‌خواهید سابقه باقی بماند از «ابطال» استفاده کنید."),
 };
 
 const DM_STATE_KEY = "ledger_dm_state";
 const DM_RETURN_KEY = "ledger_dm_return";
 
 const norm = (t) =>
-  normalizeDigits(String(t || "")).replace(/ي/g, "ی").replace(/ك/g, "ک").toLowerCase().trim();
+  normalizeDigits(String(t || "")).replace(/ي/g, t("ی")).replace(/ك/g, t("ک")).toLowerCase().trim();
 
 function readSavedState() {
   try {
@@ -67,20 +67,20 @@ export function renderDataManage(view) {
 
   // Entry gate so the user cannot enter this screen accidentally.
   view.replaceChildren(
-    h("h1", { class: "page-title" }, "مدیریت اطلاعات"),
+    h("h1", { class: "page-title" }, t("مدیریت اطلاعات")),
     h("div", { class: "card" },
-      h("h2", { class: "section-title", style: "color:var(--bad)" }, "⚠️ ورود به بخش مدیریت اطلاعات"),
+      h("h2", { class: "section-title", style: "color:var(--bad)" }, t("⚠️ ورود به بخش مدیریت اطلاعات")),
       h("p", { class: "note" },
-        "در این صفحه می‌توانید اشخاص، کالاها و کارکنان را به‌صورت گروهی بایگانی، از بایگانی خارج یا برای همیشه پاک کنید، هزینه‌ها را ابطال یا حذف کنید و یا از فایل پشتیبان، اطلاعات جدید اضافه کنید."),
+        t("در این صفحه می‌توانید اشخاص، کالاها و کارکنان را به‌صورت گروهی بایگانی، از بایگانی خارج یا برای همیشه پاک کنید، هزینه‌ها را ابطال یا حذف کنید و یا از فایل پشتیبان، اطلاعات جدید اضافه کنید.")),
       h("p", { class: "note" },
-        "پاک کردن اطلاعات غیرقابل بازگشت است و ممکن است فاکتورها، پرداخت‌ها و سوابق مرتبط را هم حذف کند. پیشنهاد می‌شود قبل از پاک کردن، از بخش «پشتیبان‌گیری» یک فایل پشتیبان تهیه کنید."),
+        t("پاک کردن اطلاعات غیرقابل بازگشت است و ممکن است فاکتورها، پرداخت‌ها و سوابق مرتبط را هم حذف کند. پیشنهاد می‌شود قبل از پاک کردن، از بخش «پشتیبان‌گیری» یک فایل پشتیبان تهیه کنید.")),
       h("div", { class: "btn-row" },
         h("button", {
           type: "button",
           class: "btn btn-danger",
           onclick: () => openManager(view, null),
-        }, "متوجه شدم، ورود به مدیریت اطلاعات"),
-        h("a", { class: "btn", href: "#/more" }, "بازگشت"))
+        }, t("متوجه شدم، ورود به مدیریت اطلاعات")),
+        h("a", { class: "btn", href: "#/more" }, t("بازگشت")))
     )
   );
 }
@@ -102,7 +102,7 @@ function openManager(view, savedState) {
 
   const searchInput = h("input", {
     type: "search",
-    placeholder: "جستجو…",
+    placeholder: t("جستجو…"),
     oninput: debounce((e) => { filters.q = e.target.value.trim(); drawList(); }, 150),
   });
 
@@ -110,25 +110,25 @@ function openManager(view, savedState) {
     value: "",
     onchange: (e) => { filters.role = e.target.value; drawList(); },
   },
-    h("option", { value: "" }, "همه نقش‌ها"),
-    h("option", { value: "customer" }, "مشتری"),
-    h("option", { value: "supplier" }, "تأمین‌کننده")
+    h("option", { value: "" }, t("همه نقش‌ها")),
+    h("option", { value: "customer" }, t("مشتری")),
+    h("option", { value: "supplier" }, t("تأمین‌کننده"))
   );
 
   const kindSelect = h("select", {
     value: "",
     onchange: (e) => { filters.kind = e.target.value; drawList(); },
   },
-    h("option", { value: "" }, "همه نوع کالا"),
-    h("option", { value: "finished" }, "محصول نهایی"),
-    h("option", { value: "raw" }, "ماده اولیه")
+    h("option", { value: "" }, t("همه نوع کالا")),
+    h("option", { value: "finished" }, t("محصول نهایی")),
+    h("option", { value: "raw" }, t("ماده اولیه"))
   );
 
   const categorySelect = h("select", {
     value: "",
     onchange: (e) => { filters.category = e.target.value; drawList(); },
   },
-    h("option", { value: "" }, "همه دسته‌ها"),
+    h("option", { value: "" }, t("همه دسته‌ها")),
     ...Object.entries(EXPENSE_CATEGORIES).map(([k, label]) => h("option", { value: k }, label))
   );
 
@@ -140,9 +140,9 @@ function openManager(view, savedState) {
   function syncStatusOptions() {
     const isExp = activeTab === "expenses";
     statusSelect.replaceChildren(
-      h("option", { value: "active" }, "فقط فعال"),
-      h("option", { value: isExp ? "void" : "archived" }, isExp ? "فقط باطل‌شده" : "فقط بایگانی"),
-      h("option", { value: "" }, "همه")
+      h("option", { value: "active" }, t("فقط فعال")),
+      h("option", { value: isExp ? "void" : "archived" }, isExp ? t("فقط باطل‌شده") : t("فقط بایگانی")),
+      h("option", { value: "" }, t("همه"))
     );
     if (isExp && filters.status === "archived") filters.status = "void";
     if (!isExp && filters.status === "void") filters.status = "archived";
@@ -161,11 +161,11 @@ function openManager(view, savedState) {
 
   const selectAllBox = h("input", { type: "checkbox" });
   const selectAllLabel = h("label", { class: "check-row", style: "margin:0;cursor:pointer;font-weight:700;color:var(--text)" },
-    selectAllBox, "انتخاب همه");
-  const archiveBtn = h("button", { type: "button", class: "btn btn-small", disabled: true }, "بایگانی");
-  const unarchiveBtn = h("button", { type: "button", class: "btn btn-small", disabled: true }, "خارج از بایگانی");
-  const voidBtn = h("button", { type: "button", class: "btn btn-small", disabled: true, hidden: true }, "ابطال");
-  const deleteBtn = h("button", { type: "button", class: "btn btn-danger btn-small", disabled: true }, "پاک کردن");
+    selectAllBox, t("انتخاب همه"));
+  const archiveBtn = h("button", { type: "button", class: "btn btn-small", disabled: true }, t("بایگانی"));
+  const unarchiveBtn = h("button", { type: "button", class: "btn btn-small", disabled: true }, t("خارج از بایگانی"));
+  const voidBtn = h("button", { type: "button", class: "btn btn-small", disabled: true, hidden: true }, t("ابطال"));
+  const deleteBtn = h("button", { type: "button", class: "btn btn-danger btn-small", disabled: true }, t("پاک کردن"));
   const actionBar = h("div", { class: "dm-toolbar" },
     selectAllLabel,
     h("div", { class: "btn-row", style: "margin:0" }, archiveBtn, unarchiveBtn, voidBtn, deleteBtn)
@@ -173,7 +173,7 @@ function openManager(view, savedState) {
 
   const listBox = h("div", { class: "list dm-list" });
   const importBox = h("div");
-  const tabBody = h("div", null, h("h1", { class: "page-title" }, "مدیریت اطلاعات"), filterCard, actionBar, countEl, listBox, importBox);
+  const tabBody = h("div", null, h("h1", { class: "page-title" }, t("مدیریت اطلاعات")), filterCard, actionBar, countEl, listBox, importBox);
 
   function drawTabs() {
     tabBar.replaceChildren(
@@ -199,22 +199,22 @@ function openManager(view, savedState) {
     syncStatusOptions();
     searchInput.value = filters.q;
     if (activeTab === "parties") {
-      searchInput.placeholder = "جستجوی نام یا تلفن شخص…";
+      searchInput.placeholder = t("جستجوی نام یا تلفن شخص…");
       extraFilterSlot.hidden = false;
       extraFilterSlot.replaceChildren(roleSelect);
       roleSelect.value = filters.role;
     } else if (activeTab === "products") {
-      searchInput.placeholder = "جستجوی نام کالا…";
+      searchInput.placeholder = t("جستجوی نام کالا…");
       extraFilterSlot.hidden = false;
       extraFilterSlot.replaceChildren(kindSelect);
       kindSelect.value = filters.kind;
     } else if (activeTab === "expenses") {
-      searchInput.placeholder = "جستجوی عنوان یا یادداشت هزینه…";
+      searchInput.placeholder = t("جستجوی عنوان یا یادداشت هزینه…");
       extraFilterSlot.hidden = false;
       extraFilterSlot.replaceChildren(categorySelect);
       categorySelect.value = filters.category;
     } else {
-      searchInput.placeholder = "جستجوی نام یا تلفن کارمند…";
+      searchInput.placeholder = t("جستجوی نام یا تلفن کارمند…");
       extraFilterSlot.hidden = true;
       extraFilterSlot.replaceChildren();
     }
@@ -262,16 +262,16 @@ function openManager(view, savedState) {
     voidBtn.disabled = n === 0;
     deleteBtn.disabled = n === 0;
 
-    archiveBtn.textContent = n > 0 ? "بایگانی (" + toFaDigits(n) + ")" : "بایگانی";
-    unarchiveBtn.textContent = n > 0 ? "خارج از بایگانی (" + toFaDigits(n) + ")" : "خارج از بایگانی";
-    voidBtn.textContent = n > 0 ? "ابطال (" + toFaDigits(n) + ")" : "ابطال";
-    deleteBtn.textContent = n > 0 ? "پاک کردن (" + toFaDigits(n) + ")" : "پاک کردن";
+    archiveBtn.textContent = n > 0 ? t("بایگانی (") + toFaDigits(n) + ")" : t("بایگانی");
+    unarchiveBtn.textContent = n > 0 ? t("خارج از بایگانی (") + toFaDigits(n) + ")" : t("خارج از بایگانی");
+    voidBtn.textContent = n > 0 ? t("ابطال (") + toFaDigits(n) + ")" : t("ابطال");
+    deleteBtn.textContent = n > 0 ? t("پاک کردن (") + toFaDigits(n) + ")" : t("پاک کردن");
 
     const allShownSelected = shown.length > 0 && shown.every((it) => selectedIds.has(it.id));
     selectAllBox.checked = allShownSelected;
     selectAllBox.disabled = shown.length === 0;
-    countEl.textContent = "نمایش " + toFaDigits(shown.length) + " از " + toFaDigits(items.length) +
-      (n > 0 ? " · " + toFaDigits(n) + " انتخاب‌شده" : "");
+    countEl.textContent = t("نمایش ") + toFaDigits(shown.length) + t(" از ") + toFaDigits(items.length) +
+      (n > 0 ? " · " + toFaDigits(n) + t(" انتخاب‌شده") : "");
   }
 
   function itemTitle(it) {
@@ -281,22 +281,22 @@ function openManager(view, savedState) {
   function itemSubtitle(it) {
     if (activeTab === "parties") {
       const roles = [];
-      if (it.is_customer) roles.push("مشتری");
-      if (it.is_supplier) roles.push("تأمین‌کننده");
-      return roles.join(" و ") + (it.phone ? " · " + toFaDigits(it.phone) : "");
+      if (it.is_customer) roles.push(t("مشتری"));
+      if (it.is_supplier) roles.push(t("تأمین‌کننده"));
+      return roles.join(t(" و ")) + (it.phone ? " · " + toFaDigits(it.phone) : "");
     }
     if (activeTab === "products") {
-      const k = it.kind === "raw" ? "ماده اولیه" : "محصول نهایی";
+      const k = it.kind === "raw" ? t("ماده اولیه") : t("محصول نهایی");
       const vc = Array.isArray(it.variants) ? it.variants.filter((v) => v.name !== "").length : 0;
-      return k + " · " + toFaDigits(it.unit) + (vc > 0 ? " · " + toFaDigits(vc) + " تنوع" : "");
+      return k + " · " + toFaDigits(it.unit) + (vc > 0 ? " · " + toFaDigits(vc) + t(" تنوع") : "");
     }
     if (activeTab === "expenses") {
-      const cat = EXPENSE_CATEGORIES[it.category] || "عمومی";
+      const cat = EXPENSE_CATEGORIES[it.category] || t("عمومی");
       const dateStr = it.expense_date ? isoToJalali(it.expense_date) : "";
       const method = PAY_METHODS[it.method] || "";
       return [cat, dateStr, formatMoney(it.amount), method].filter(Boolean).join(" · ");
     }
-    return (it.contract_type === "monthly" ? "ماهانه" : "روزانه") + (it.phone ? " · " + toFaDigits(it.phone) : "");
+    return (it.contract_type === "monthly" ? t("ماهانه") : t("روزانه")) + (it.phone ? " · " + toFaDigits(it.phone) : "");
   }
 
   function itemDetailHref(it) {
@@ -325,15 +325,15 @@ function openManager(view, savedState) {
     const shown = filteredItems();
     updateActionButtons(shown);
     if (shown.length === 0) {
-      listBox.replaceChildren(h("div", { class: "empty" }, "موردی با این فیلتر پیدا نشد."));
+      listBox.replaceChildren(h("div", { class: "empty" }, t("موردی با این فیلتر پیدا نشد.")));
       return;
     }
     listBox.replaceChildren(
       ...shown.map((it) => {
         const isOff = activeTab === "expenses" ? it.status === "void" : !it.active;
-        const offLabel = activeTab === "expenses" ? "باطل" : "بایگانی";
+        const offLabel = activeTab === "expenses" ? t("باطل") : t("بایگانی");
         const isSel = selectedIds.has(it.id);
-        const detailLabel = activeTab === "parties" ? "صورتحساب" : "مشاهده";
+        const detailLabel = activeTab === "parties" ? t("صورتحساب") : t("مشاهده");
 
         const main = h("div", {
           class: "dm-item-main",
@@ -398,7 +398,7 @@ function openManager(view, savedState) {
       toast(errorText(res.error));
       return;
     }
-    toast(toFaDigits(res.count) + " مورد بایگانی شد");
+    toast(toFaDigits(res.count) + t(" مورد بایگانی شد"));
     selectedIds.clear();
     loadTab();
   });
@@ -413,7 +413,7 @@ function openManager(view, savedState) {
       toast(errorText(res.error));
       return;
     }
-    toast(toFaDigits(res.count) + " مورد از بایگانی خارج شد");
+    toast(toFaDigits(res.count) + t(" مورد از بایگانی خارج شد"));
     selectedIds.clear();
     loadTab();
   });
@@ -428,7 +428,7 @@ function openManager(view, savedState) {
       toast(errorText(res.error));
       return;
     }
-    toast(toFaDigits(res.count) + " هزینه باطل شد");
+    toast(toFaDigits(res.count) + t(" هزینه باطل شد"));
     selectedIds.clear();
     loadTab();
   });
@@ -440,7 +440,7 @@ function openManager(view, savedState) {
     const backdrop = h("div", { class: "modal-backdrop" });
     const close = () => backdrop.remove();
     backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
-    const confirmBtn = h("button", { type: "button", class: "btn btn-danger" }, "بله، برای همیشه پاک شوند");
+    const confirmBtn = h("button", { type: "button", class: "btn btn-danger" }, t("بله، برای همیشه پاک شوند"));
     confirmBtn.addEventListener("click", async () => {
       confirmBtn.disabled = true;
       const res = await api("/api/data-manage/delete", "POST", { kind: activeTab, ids });
@@ -450,14 +450,14 @@ function openManager(view, savedState) {
         return;
       }
       close();
-      toast(toFaDigits(res.count) + " مورد برای همیشه پاک شد");
+      toast(toFaDigits(res.count) + t(" مورد برای همیشه پاک شد"));
       selectedIds.clear();
       loadTab();
     });
     backdrop.append(
       h("div", { class: "modal-sheet" },
         h("h2", { class: "section-title", style: "color:var(--bad)" },
-          "پاک کردن دائمی " + toFaDigits(ids.length) + " مورد؟"),
+          t("پاک کردن دائمی ") + toFaDigits(ids.length) + t(" مورد؟")),
         h("p", { class: "note", style: "color:var(--bad)" }, DELETE_WARNINGS[activeTab]),
         h("div", { class: "dm-confirm-list" },
           ...selectedItems.map((it) => {
@@ -470,7 +470,7 @@ function openManager(view, savedState) {
         ),
         h("div", { class: "btn-row" },
           confirmBtn,
-          h("button", { type: "button", class: "btn", onclick: close }, "انصراف"))
+          h("button", { type: "button", class: "btn", onclick: close }, t("انصراف")))
       )
     );
     document.body.append(backdrop);
@@ -482,15 +482,15 @@ function openManager(view, savedState) {
     const optParties = h("input", { type: "checkbox", checked: true });
     const optProducts = h("input", { type: "checkbox", checked: true });
     const optEmployees = h("input", { type: "checkbox", checked: true });
-    const lblParties = h("span", null, "اشخاص");
-    const lblProducts = h("span", null, "کالاها و تنوع‌ها");
-    const lblEmployees = h("span", null, "کارکنان");
-    const importBtn = h("button", { type: "button", class: "btn btn-primary btn-block", disabled: true }, "افزودن موارد انتخاب‌شده");
+    const lblParties = h("span", null, t("اشخاص"));
+    const lblProducts = h("span", null, t("کالاها و تنوع‌ها"));
+    const lblEmployees = h("span", null, t("کارکنان"));
+    const importBtn = h("button", { type: "button", class: "btn btn-primary btn-block", disabled: true }, t("افزودن موارد انتخاب‌شده"));
     const optionsBox = h("div", { hidden: true, style: "margin-top:12px" },
       h("label", { class: "check-row" }, optParties, lblParties),
       h("label", { class: "check-row" }, optProducts, lblProducts),
       h("label", { class: "check-row" }, optEmployees, lblEmployees),
-      h("p", { class: "hint" }, "فقط موارد جدید (هم‌نام با اطلاعات فعلی نیستند) اضافه می‌شوند. فاکتورها و موجودی‌ها دست‌نخورده می‌مانند."),
+      h("p", { class: "hint" }, t("فقط موارد جدید (هم‌نام با اطلاعات فعلی نیستند) اضافه می‌شوند. فاکتورها و موجودی‌ها دست‌نخورده می‌مانند.")),
       importBtn
     );
 
@@ -518,9 +518,9 @@ function openManager(view, savedState) {
       const np = Array.isArray(parsedBackup.parties) ? parsedBackup.parties.length : 0;
       const npr = Array.isArray(parsedBackup.products) ? parsedBackup.products.length : 0;
       const ne = Array.isArray(parsedBackup.employees) ? parsedBackup.employees.length : 0;
-      lblParties.textContent = "اشخاص (" + formatNumber(np) + " مورد)";
-      lblProducts.textContent = "کالاها و تنوع‌ها (" + formatNumber(npr) + " مورد)";
-      lblEmployees.textContent = "کارکنان (" + formatNumber(ne) + " نفر)";
+      lblParties.textContent = t("اشخاص (") + formatNumber(np) + t(" مورد)");
+      lblProducts.textContent = t("کالاها و تنوع‌ها (") + formatNumber(npr) + t(" مورد)");
+      lblEmployees.textContent = t("کارکنان (") + formatNumber(ne) + t(" نفر)");
       optParties.checked = np > 0;
       optParties.disabled = np === 0;
       optProducts.checked = npr > 0;
@@ -541,12 +541,12 @@ function openManager(view, savedState) {
       };
       if (payload.parties.length + payload.products.length + payload.employees.length === 0) {
         msg.className = "msg bad";
-        msg.textContent = "حداقل یک مورد را انتخاب کنید.";
+        msg.textContent = t("حداقل یک مورد را انتخاب کنید.");
         return;
       }
       importBtn.disabled = true;
       msg.className = "msg ok";
-      msg.textContent = "در حال افزودن اطلاعات…";
+      msg.textContent = t("در حال افزودن اطلاعات…");
       const res = await api("/api/data-manage/import", "POST", payload);
       importBtn.disabled = false;
       if (!res.ok) {
@@ -556,16 +556,16 @@ function openManager(view, savedState) {
       }
       const parts = [];
       if (payload.parties.length > 0) {
-        parts.push("اشخاص: " + toFaDigits(res.added.parties) + " اضافه شد" +
-          (res.skipped.parties > 0 ? " (" + toFaDigits(res.skipped.parties) + " تکراری)" : ""));
+        parts.push(t("اشخاص: ") + toFaDigits(res.added.parties) + t(" اضافه شد") +
+          (res.skipped.parties > 0 ? " (" + toFaDigits(res.skipped.parties) + t(" تکراری)") : ""));
       }
       if (payload.products.length > 0) {
-        parts.push("کالاها: " + toFaDigits(res.added.products) + " اضافه شد" +
-          (res.skipped.products > 0 ? " (" + toFaDigits(res.skipped.products) + " تکراری)" : ""));
+        parts.push(t("کالاها: ") + toFaDigits(res.added.products) + t(" اضافه شد") +
+          (res.skipped.products > 0 ? " (" + toFaDigits(res.skipped.products) + t(" تکراری)") : ""));
       }
       if (payload.employees.length > 0) {
-        parts.push("کارکنان: " + toFaDigits(res.added.employees) + " اضافه شد" +
-          (res.skipped.employees > 0 ? " (" + toFaDigits(res.skipped.employees) + " تکراری)" : ""));
+        parts.push(t("کارکنان: ") + toFaDigits(res.added.employees) + t(" اضافه شد") +
+          (res.skipped.employees > 0 ? " (" + toFaDigits(res.skipped.employees) + t(" تکراری)") : ""));
       }
       msg.className = "msg ok";
       msg.textContent = parts.join(" · ");
@@ -574,9 +574,9 @@ function openManager(view, savedState) {
 
     importBox.replaceChildren(
       h("div", { class: "card" },
-        h("h2", { class: "section-title" }, "ورود انتخابی از فایل پشتیبان"),
+        h("h2", { class: "section-title" }, t("ورود انتخابی از فایل پشتیبان")),
         h("p", { class: "note" },
-          "فایل پشتیبان (.json) را انتخاب کنید تا فقط اشخاص، کالاها یا کارکنان جدید به اطلاعات فعلی برنامه اضافه شوند."),
+          t("فایل پشتیبان (.json) را انتخاب کنید تا فقط اشخاص، کالاها یا کارکنان جدید به اطلاعات فعلی برنامه اضافه شوند.")),
         fileInput,
         optionsBox,
         msg

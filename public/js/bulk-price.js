@@ -5,10 +5,7 @@ import { api } from "./api.js";
 import { createDateField } from "./datepicker.js";
 import { moneyWords } from "./money-hint.js";
 import { todayIso } from "./jalali.js";
-import {
-  h, toFaDigits, normalizeDigits, formatNumber, formatMoney, parseMoneyInput,
-  currencyLabel, errorText, toast, renderSubnav,
-} from "./util.js";
+import { h, toFaDigits, normalizeDigits, formatNumber, formatMoney, parseMoneyInput, currencyLabel, errorText, toast, renderSubnav, t } from "./util.js";
 
 function parsePercentInput(text) {
   const clean = normalizeDigits(String(text || ""))
@@ -35,12 +32,12 @@ function computePreviewPrice(oldPrice, mode, value, roundTo) {
 }
 
 export async function renderBulkPrice(view) {
-  view.replaceChildren(h("div", { class: "empty" }, "در حال بارگذاری…"));
+  view.replaceChildren(h("div", { class: "empty" }, t("در حال بارگذاری…")));
   const res = await api("/api/products?kind=finished");
   if (!res.ok) {
     view.replaceChildren(
       h("div", { class: "empty" }, errorText(res.error)),
-      h("a", { class: "btn btn-block", href: "#/products" }, "بازگشت")
+      h("a", { class: "btn btn-block", href: "#/products" }, t("بازگشت"))
     );
     return;
   }
@@ -48,9 +45,9 @@ export async function renderBulkPrice(view) {
   const products = res.products || [];
   if (products.length === 0) {
     view.replaceChildren(
-      h("h1", { class: "page-title" }, "تغییر گروهی قیمت فروش"),
-      h("div", { class: "empty" }, "هیچ محصول نهایی فعالی ثبت نشده است."),
-      h("a", { class: "btn btn-block", href: "#/products" }, "بازگشت به کالاها")
+      h("h1", { class: "page-title" }, t("تغییر گروهی قیمت فروش")),
+      h("div", { class: "empty" }, t("هیچ محصول نهایی فعالی ثبت نشده است.")),
+      h("a", { class: "btn btn-block", href: "#/products" }, t("بازگشت به کالاها"))
     );
     return;
   }
@@ -62,7 +59,7 @@ export async function renderBulkPrice(view) {
   const searchInput = h("input", {
     type: "search",
     class: "search",
-    placeholder: "جستجوی محصول…",
+    placeholder: t("جستجوی محصول…"),
     oninput: (e) => {
       searchQuery = normalizeDigits(e.target.value).trim();
       drawProductList();
@@ -77,7 +74,7 @@ export async function renderBulkPrice(view) {
       drawProductList();
       drawPreview();
     },
-  }, "انتخاب همه");
+  }, t("انتخاب همه"));
 
   const clearAllBtn = h("button", {
     type: "button",
@@ -87,7 +84,7 @@ export async function renderBulkPrice(view) {
       drawProductList();
       drawPreview();
     },
-  }, "لغو انتخاب");
+  }, t("لغو انتخاب"));
 
   const listBox = h("div", { class: "bulk-list" });
   const countLabel = h("div", { class: "hint" });
@@ -100,9 +97,9 @@ export async function renderBulkPrice(view) {
 
   function drawProductList() {
     const items = filteredProducts();
-    countLabel.textContent = "تعداد انتخاب‌شده: " + toFaDigits(selected.size) + " از " + toFaDigits(products.length);
+    countLabel.textContent = t("تعداد انتخاب‌شده: ") + toFaDigits(selected.size) + t(" از ") + toFaDigits(products.length);
     if (items.length === 0) {
-      listBox.replaceChildren(h("div", { class: "empty" }, "محصولی با این نام پیدا نشد."));
+      listBox.replaceChildren(h("div", { class: "empty" }, t("محصولی با این نام پیدا نشد.")));
       return;
     }
     listBox.replaceChildren(
@@ -113,7 +110,7 @@ export async function renderBulkPrice(view) {
           onchange: (e) => {
             if (e.target.checked) selected.add(p.id);
             else selected.delete(p.id);
-            countLabel.textContent = "تعداد انتخاب‌شده: " + toFaDigits(selected.size) + " از " + toFaDigits(products.length);
+            countLabel.textContent = t("تعداد انتخاب‌شده: ") + toFaDigits(selected.size) + t(" از ") + toFaDigits(products.length);
             drawPreview();
           },
         });
@@ -126,13 +123,13 @@ export async function renderBulkPrice(view) {
     );
   }
 
-  const percentChip = h("button", { type: "button", class: "chip active" }, "درصدی (٪)");
-  const fixedChip = h("button", { type: "button", class: "chip" }, "مبلغ ثابت (" + currencyLabel() + ")");
-  const valueLabel = h("label", null, "درصد تغییر (مثلاً ۱۰ یا ۱۲٫۵)");
+  const percentChip = h("button", { type: "button", class: "chip active" }, t("درصدی (٪)"));
+  const fixedChip = h("button", { type: "button", class: "chip" }, t("مبلغ ثابت (") + currencyLabel() + ")");
+  const valueLabel = h("label", null, t("درصد تغییر (مثلاً ۱۰ یا ۱۲٫۵)"));
   const valueInput = h("input", {
     type: "text",
     inputmode: "decimal",
-    placeholder: "مثلاً ۱۰",
+    placeholder: t("مثلاً ۱۰"),
     oninput: () => drawPreview(),
   });
   const valueWords = moneyWords(valueInput, () => mode === "fixed");
@@ -142,10 +139,10 @@ export async function renderBulkPrice(view) {
     percentChip.classList.toggle("active", mode === "percent");
     fixedChip.classList.toggle("active", mode === "fixed");
     valueLabel.textContent = mode === "percent"
-      ? "درصد تغییر (مثلاً ۱۰ یا ۱۲٫۵)"
-      : "مبلغ افزایش (" + currencyLabel() + ")";
+      ? t("درصد تغییر (مثلاً ۱۰ یا ۱۲٫۵)")
+      : t("مبلغ افزایش (") + currencyLabel() + ")";
     valueInput.inputMode = mode === "percent" ? "decimal" : "numeric";
-    valueInput.placeholder = mode === "percent" ? "مثلاً ۱۰" : "مثلاً ۵۰۰۰۰";
+    valueInput.placeholder = mode === "percent" ? t("مثلاً ۱۰") : t("مثلاً ۵۰۰۰۰");
     valueWords.refresh();
     drawPreview();
   }
@@ -153,7 +150,7 @@ export async function renderBulkPrice(view) {
   fixedChip.onclick = () => setMode("fixed");
 
   const roundOptions = [
-    [0, "بدون گرد کردن"],
+    [0, t("بدون گرد کردن")],
     [100, formatMoney(100)],
     [500, formatMoney(500)],
     [1000, formatMoney(1000)],
@@ -166,10 +163,10 @@ export async function renderBulkPrice(view) {
   );
 
   const dateField = createDateField(todayIso());
-  const noteInput = h("input", { type: "text", placeholder: "مثلاً: افزایش قیمت فصلی", maxlength: 200 });
+  const noteInput = h("input", { type: "text", placeholder: t("مثلاً: افزایش قیمت فصلی"), maxlength: 200 });
   const previewBox = h("div", { class: "bulk-preview" });
   const msg = h("div", { class: "msg bad" });
-  const submitBtn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "اعمال تغییر قیمت");
+  const submitBtn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, t("اعمال تغییر قیمت"));
 
   function parsedValue() {
     if (mode === "percent") return parsePercentInput(valueInput.value);
@@ -180,12 +177,12 @@ export async function renderBulkPrice(view) {
   function drawPreview() {
     const chosen = products.filter((p) => selected.has(p.id));
     if (chosen.length === 0) {
-      previewBox.replaceChildren(h("div", { class: "hint" }, "حداقل یک محصول انتخاب کنید."));
+      previewBox.replaceChildren(h("div", { class: "hint" }, t("حداقل یک محصول انتخاب کنید.")));
       return;
     }
     const val = parsedValue();
     if (Number.isNaN(val) || val === 0) {
-      previewBox.replaceChildren(h("div", { class: "hint" }, "مقدار تغییر قیمت را وارد کنید تا پیش‌نمایش نشان داده شود."));
+      previewBox.replaceChildren(h("div", { class: "hint" }, t("مقدار تغییر قیمت را وارد کنید تا پیش‌نمایش نشان داده شود.")));
       return;
     }
     const roundTo = Number(roundSelect.value) || 0;
@@ -198,7 +195,7 @@ export async function renderBulkPrice(view) {
           h("span", { class: "bulk-preview-prices" + (invalid ? " bad" : "") },
             formatMoney(p.default_sale_price),
             " ← ",
-            invalid ? "نامعتبر" : formatMoney(next)
+            invalid ? t("نامعتبر") : formatMoney(next)
           )
         );
       })
@@ -206,23 +203,23 @@ export async function renderBulkPrice(view) {
   }
 
   const form = h("form", { class: "card", autocomplete: "off" },
-    h("h2", { class: "section-title" }, "۱. انتخاب محصولات نهایی"),
+    h("h2", { class: "section-title" }, t("۱. انتخاب محصولات نهایی")),
     h("div", { class: "toolbar" }, searchInput),
     h("div", { class: "btn-row" }, selectAllBtn, clearAllBtn),
     countLabel,
     listBox,
-    h("h2", { class: "section-title" }, "۲. تنظیم تغییر قیمت"),
+    h("h2", { class: "section-title" }, t("۲. تنظیم تغییر قیمت")),
     h("div", { class: "seg" }, percentChip, fixedChip),
     valueLabel,
     valueInput,
     valueWords,
-    h("label", null, "گرد کردن قیمت جدید به نزدیک‌ترین"),
+    h("label", null, t("گرد کردن قیمت جدید به نزدیک‌ترین")),
     roundSelect,
-    h("label", null, "تاریخ ثبت"),
+    h("label", null, t("تاریخ ثبت")),
     dateField.el,
-    h("label", null, "توضیحات (اختیاری)"),
+    h("label", null, t("توضیحات (اختیاری)")),
     noteInput,
-    h("h2", { class: "section-title" }, "۳. پیش‌نمایش (قبل ← بعد)"),
+    h("h2", { class: "section-title" }, t("۳. پیش‌نمایش (قبل ← بعد)")),
     previewBox,
     submitBtn,
     msg
@@ -252,7 +249,7 @@ export async function renderBulkPrice(view) {
 
     submitBtn.disabled = true;
     msg.className = "msg ok";
-    msg.textContent = "لطفاً صبر کنید…";
+    msg.textContent = t("لطفاً صبر کنید…");
     const r = await api("/api/products/bulk-price", "POST", {
       productIds,
       mode,
@@ -267,7 +264,7 @@ export async function renderBulkPrice(view) {
       msg.textContent = errorText(r.error);
       return;
     }
-    toast("قیمت " + formatNumber(r.updatedCount) + " کالا به‌روزرسانی شد");
+    toast("قیمت " + formatNumber(r.updatedCount) + t(" کالا به‌روزرسانی شد"));
     location.hash = "#/products";
   });
 
@@ -275,8 +272,8 @@ export async function renderBulkPrice(view) {
   drawPreview();
 
   view.replaceChildren(
-    renderSubnav([["stock", "#/stock", "کالا و انبار"], ["increase", "#/stock/increase", "موجودی"], ["bulk", "#/products/bulk-price", "تغییر قیمت"]], "bulk"),
-    h("h1", { class: "page-title" }, "تغییر گروهی قیمت فروش"),
+    renderSubnav([["stock", "#/stock", t("کالا و انبار")], ["increase", "#/stock/increase", t("موجودی")], ["bulk", "#/products/bulk-price", t("تغییر قیمت")]], "bulk"),
+    h("h1", { class: "page-title" }, t("تغییر گروهی قیمت فروش")),
     form
   );
 }

@@ -1,9 +1,7 @@
 // public/js/return-render.js
 // Draws a Persian sales return slip onto <canvas> pages (A4 or A5) for PDF/PNG export.
 
-import {
-  toFaDigits, formatAmount, formatQty, currencyLabel, displayAmount,
-} from "./util.js";
+import { toFaDigits, formatAmount, formatQty, currencyLabel, displayAmount, t } 
 import { isoToJalali } from "./jalali.js";
 import { numberToWords } from "./words.js";
 
@@ -74,7 +72,7 @@ export async function renderReturnPages(ret, workshop, size, dpi = 200) {
       ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = "#000";
       ctx.strokeStyle = "#000";
-      ctx.direction = "rtl";
+      ctx.direction = getLang() === "en" ? "ltr" : "rtl";
       ctx.textBaseline = "middle";
       ctx.lineWidth = 0.25 * mm;
       pages.push(canvas);
@@ -128,7 +126,7 @@ export async function renderReturnPages(ret, workshop, size, dpi = 200) {
 
     // ---------- Header: logo (right), title (center), number/date (left), vertically centered ----------
     const logoSize = P.logo * mm;
-    const title = "برگه مرجوعی فروش";
+    const title = t("برگه مرجوعی فروش");
     const titleLh = base * 1.45 * 1.3;
     const headH = Math.max(logoImg ? logoSize : 0, titleLh, 2 * lh);
     const headTop = y;
@@ -143,7 +141,7 @@ export async function renderReturnPages(ret, workshop, size, dpi = 200) {
     ctx.direction = "ltr";
     const numW = ctx.measureText(number).width;
     text(number, L, metaTop, "left");
-    ctx.direction = "rtl";
+    ctx.direction = getLang() === "en" ? "ltr" : "rtl";
     text("شماره:", L + numW + 1.5 * mm, metaTop, "left");
     text("تاریخ: " + fa(isoToJalali(ret.return_date)), L, metaTop + lh, "left");
     y = headTop + headH + 1.5 * mm;
@@ -161,9 +159,9 @@ export async function renderReturnPages(ret, workshop, size, dpi = 200) {
       const add = (label, value) => {
         if (value) wrap(label + fa(value), boxW - 2 * padX).forEach((l) => items.push({ t: l, w: "400" }));
       };
-      add("کد اقتصادی / شناسه: ", p.id);
-      add("تلفن: ", p.phone);
-      add("آدرس: ", p.address);
+      add(t("کد اقتصادی / شناسه: "), p.id);
+      add(t("تلفن: "), p.phone);
+      add(t("آدرس: "), p.address);
       if (items.length === 0) items.push({ t: "—", w: "400" });
       return items;
     }
@@ -185,8 +183,8 @@ export async function renderReturnPages(ret, workshop, size, dpi = 200) {
         text(item.t, x + boxW - padX, y + padY + (i + 1) * lh, "right");
       });
     }
-    drawParty("مشتری (مرجوع‌کننده)", custLines, R - boxW);
-    drawParty("کارگاه / فروشنده", shopLines, L);
+    drawParty(t("مشتری (مرجوع‌کننده)"), custLines, R - boxW);
+    drawParty(t("کارگاه / فروشنده"), shopLines, L);
     y += partyH + 3 * mm;
 
     // ---------- Items table ----------
@@ -235,11 +233,11 @@ export async function renderReturnPages(ret, workshop, size, dpi = 200) {
       y += rowH;
     }
 
-    const headerCells = ["ردیف", "شرح کالا", "توضیحات", "مقدار", "واحد", "وضعیت", "قیمت واحد (" + cur + ")", "بستانکاری (" + cur + ")"];
+    const headerCells = [t("ردیف"), t("شرح کالا"), t("توضیحات"), t("مقدار"), t("واحد"), t("وضعیت"), t("قیمت واحد (") + cur + ")", t("بستانکاری (") + cur + ")"];
     tableHeader = () => drawRow(headerCells, "700", "#eeeeee");
     tableHeader();
     ret.items.forEach((it, i) => {
-      const condLabel = it.condition === "healthy" ? "سالم" : it.credit_customer ? "آسیب‌دیده (کسر)" : "آسیب‌دیده (بدون کسر)";
+      const condLabel = it.condition === "healthy" ? t("سالم") : it.credit_customer ? t("آسیب‌دیده (کسر)") : t("آسیب‌دیده (بدون کسر)");
       drawRow([
         fa(String(i + 1)),
         fa(it.product_name) + (it.variant_name ? " — " + fa(it.variant_name) : ""),
@@ -265,8 +263,8 @@ export async function renderReturnPages(ret, workshop, size, dpi = 200) {
       .join(" + ");
 
     const totalRows = [
-      ["جمع تعداد (مقدار)", qtySummary, false],
-      ["جمع کل بستانکاری", formatAmount(ret.total) + " " + cur, true],
+      [t("جمع تعداد (مقدار)"), qtySummary, false],
+      [t("جمع کل بستانکاری"), formatAmount(ret.total) + " " + cur, true],
     ];
 
     const totalsW = CW * P.totalsShare;
@@ -314,7 +312,7 @@ export async function renderReturnPages(ret, workshop, size, dpi = 200) {
     const words = numberToWords(displayAmount(ret.total));
     if (words || ret.total === 0) {
       setFont("700", base);
-      const wordsText = "بستانکاری مشتری به حروف: " + (ret.total === 0 ? "صفر" : words + " " + cur);
+      const wordsText = t("بستانکاری مشتری به حروف: ") + (ret.total === 0 ? t("صفر") : words + " " + cur);
       const lines = wrap(wordsText, CW - 2 * padX);
       const hh = lines.length * lh + 2 * padY;
       ensure(hh);
@@ -328,7 +326,7 @@ export async function renderReturnPages(ret, workshop, size, dpi = 200) {
     ensure(signH);
     const signW = Math.min(45 * mm, CW * 0.4);
     const signLineY = y + 16 * mm;
-    [["امضای فروشنده", R - CW * 0.25, sigImg], ["امضای خریدار", L + CW * 0.25, null]].forEach(([label, cx, img]) => {
+    [[t("امضای فروشنده"), R - CW * 0.25, sigImg], [t("امضای خریدار"), L + CW * 0.25, null]].forEach(([label, cx, img]) => {
       if (img) drawContain(img, cx - signW / 2, signLineY - 15 * mm, signW, 15 * mm, false);
       hline(cx - signW / 2, cx + signW / 2, signLineY, 0.25);
       setFont("400", base);
@@ -339,11 +337,11 @@ export async function renderReturnPages(ret, workshop, size, dpi = 200) {
     // ---------- Page numbers and void watermark ----------
     pages.forEach((canvas, i) => {
       ctx = canvas.getContext("2d");
-      ctx.direction = "rtl";
+      ctx.direction = getLang() === "en" ? "ltr" : "rtl";
       ctx.textBaseline = "middle";
       if (pages.length > 1) {
         setFont("400", base * 0.85);
-        text("صفحه " + fa(String(i + 1)) + " از " + fa(String(pages.length)), W / 2, H - M * 0.75 - lh / 2, "center", "#666");
+        text("صفحه " + fa(String(i + 1)) + t(" از ") + fa(String(pages.length)), W / 2, H - M * 0.75 - lh / 2, "center", "#666");
       }
       if (ret.status === "void") {
         ctx.save();

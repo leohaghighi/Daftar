@@ -1296,8 +1296,9 @@ input, select, textarea { padding: 8px 11px; border-radius: 10px; }
 .empty { padding: 24px 10px; }
 .note { font-size: 12.5px; }
 
-
-/* Header Logo & Welcome Setup Wizard */
+/* ============================================================
+   LTR (English) Overrides, Header Logo & Welcome Setup Wizard
+   ============================================================ */
 .header-logo {
   max-height: 36px;
   max-width: 150px;
@@ -1307,6 +1308,47 @@ input, select, textarea { padding: 8px 11px; border-radius: 10px; }
   display: block;
   border-radius: 6px;
 }
+
+html[dir="ltr"] body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Vazirmatn", sans-serif;
+}
+html[dir="ltr"] .item-side {
+  text-align: right;
+}
+html[dir="ltr"] select {
+  padding-left: 14px;
+  padding-right: 34px;
+  background-position: right 12px center;
+}
+html[dir="ltr"] table.items th,
+html[dir="ltr"] table.items td,
+html[dir="ltr"] .suggest-item,
+html[dir="ltr"] .pick-row input {
+  text-align: left;
+}
+html[dir="ltr"] table.statement td.num {
+  direction: ltr;
+}
+html[dir="ltr"] .move-qty {
+  text-align: right;
+}
+html[dir="ltr"] .chart-legend .dot {
+  margin-left: 0;
+  margin-right: 4px;
+}
+html[dir="ltr"] .update-release ul {
+  padding-right: 0;
+  padding-left: 18px;
+}
+html[dir="ltr"] .timeline-item,
+html[dir="ltr"] .note-quote {
+  border-right: 0;
+  border-left: 2px solid var(--muted);
+  padding-right: 0;
+  padding-left: 10px;
+}
+
+/* Welcome & First-Time Setup Wizard */
 .welcome-wrap {
   min-height: 100dvh;
   display: flex;
@@ -1334,8 +1376,38 @@ input, select, textarea { padding: 8px 11px; border-radius: 10px; }
   background: var(--line);
   transition: background 0.2s ease;
 }
-.welcome-step-dot.active { background: var(--brand); }
-.welcome-step-dot.done { background: var(--ok); }
+.welcome-step-dot.active {
+  background: var(--brand);
+}
+.welcome-step-dot.done {
+  background: var(--ok);
+}
+.lang-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 14px 0;
+}
+.lang-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 16px 12px;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+.lang-card.active {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
 .welcome-actions {
   display: flex;
   flex-wrap: wrap;
