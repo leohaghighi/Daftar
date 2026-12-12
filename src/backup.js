@@ -62,6 +62,9 @@ function upgradeOldBackup(backup) {
   if (Array.isArray(t.stock_movements)) {
     for (const r of t.stock_movements) if (r && typeof r === "object" && r.return_id === undefined) r.return_id = null;
   }
+  if (Array.isArray(t.products)) {
+    for (const r of t.products) if (r && typeof r === "object" && r.usd_price_cents === undefined) r.usd_price_cents = null;
+  }
   if (Array.isArray(t.parties)) {
     for (const r of t.parties) if (r && typeof r === "object" && r.opening_balance === undefined) r.opening_balance = 0;
   }

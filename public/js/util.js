@@ -331,6 +331,18 @@ export function parseQty(text) {
   return Number(m[1]) * 1000 + Number(((m[2] || "") + "000").slice(0, 3));
 }
 
+// USD prices are stored as integer cents. Reads "12.5" / "۱۲٫۵۰" and returns cents
+// (empty text gives 0, NaN if invalid or more than 2 decimals).
+export function parseUsdInput(text) {
+  const milli = parseQty(text);
+  return Number.isNaN(milli) || milli % 10 !== 0 ? NaN : milli / 10;
+}
+
+export function formatUsd(cents) {
+  const frac = String(cents % 100).padStart(2, "0").replace(/0+$/, "");
+  return formatNumber(Math.trunc(cents / 100)) + (frac ? "٫" + toFaDigits(frac) : "") + " دلار";
+}
+
 // Balance of a person (Toman, signed): positive = he owes us ("بدهکار"), negative = we owe him
 // ("بستانکار"), zero = settled. Returns e.g. "۱۲۰٬۰۰۰ تومان بدهکار".
 export function balanceLabel(balance) {
@@ -387,6 +399,7 @@ const ERRORS = {
   invalid_address: "آدرس حداکثر ۳۰۰ حرف می‌تواند باشد.",
   invalid_type: "نوع فاکتور معتبر نیست.",
   invalid_date: "تاریخ معتبر نیست. مثال درست: ۱۴۰۵/۰۹/۰۷",
+  invalid_usd_price: "قیمت دلاری باید عددی بزرگ‌تر از صفر و حداکثر با دو رقم اعشار باشد.",
   invalid_rate: "نرخ دلار باید یک عدد صحیح بزرگ‌تر از صفر باشد.",
   archive_unreachable: "دریافت نرخ از آرشیو انجام نشد. کمی بعد دوباره امتحان کنید یا نرخ را دستی ثبت کنید.",
   party_required: "طرف حساب را انتخاب کنید.",

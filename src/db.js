@@ -98,15 +98,15 @@ export async function deleteOldLoginFailures(db, before) {
 // ---------------------------------------------------------------------------
 
 const PRODUCT_COLUMNS =
-  "id, name, kind, unit, default_sale_price, default_purchase_price, note, active";
+  "id, name, kind, unit, default_sale_price, default_purchase_price, note, active, usd_price_cents, created_at";
 
 export async function insertProduct(db, p) {
   const res = await db
     .prepare(
-      "INSERT INTO products (name, kind, unit, default_sale_price, default_purchase_price, note, active, created_at, updated_at) " +
-        "VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)"
+      "INSERT INTO products (name, kind, unit, default_sale_price, default_purchase_price, note, active, created_at, updated_at, usd_price_cents) " +
+        "VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)"
     )
-    .bind(p.name, p.kind, p.unit, p.salePrice, p.purchasePrice, p.note, p.now, p.now)
+    .bind(p.name, p.kind, p.unit, p.salePrice, p.purchasePrice, p.note, p.now, p.now, p.usdPriceCents ?? null)
     .run();
   return res.meta.last_row_id;
 }
@@ -115,9 +115,9 @@ export async function updateProduct(db, id, p) {
   await db
     .prepare(
       "UPDATE products SET name = ?, kind = ?, unit = ?, default_sale_price = ?, " +
-        "default_purchase_price = ?, note = ?, updated_at = ? WHERE id = ?"
+        "default_purchase_price = ?, note = ?, usd_price_cents = ?, updated_at = ? WHERE id = ?"
     )
-    .bind(p.name, p.kind, p.unit, p.salePrice, p.purchasePrice, p.note, p.now, id)
+    .bind(p.name, p.kind, p.unit, p.salePrice, p.purchasePrice, p.note, p.usdPriceCents ?? null, p.now, id)
     .run();
 }
 
@@ -1461,6 +1461,29 @@ export async function setManualUsdRate(db, date, rate, now) {
     .run();
 }
 
+// Oldest first, from `fromDate` (ISO) to the newest stored day.
+export async function listUsdRatesSince(db, fromDate) {
+  const res = await db
+    .prepare("SELECT rate_date, rate FROM usd_rates WHERE rate_date >= ? ORDER BY rate_date")
+    .bind(fromDate)
+    .all();
+  return res.results;
+}
+
+// The newest price INCREASE of each given product: [{ product_id, new_price, change_date }].
+export async function listLastPriceIncreases(db, productIds) {
+  const res = await db
+    .prepare(
+      "SELECT ph.product_id, ph.new_price, ph.change_date FROM price_history ph " +
+        "WHERE ph.new_price > ph.old_price AND ph.product_id IN (SELECT value FROM json_each(?)) " +
+        "AND ph.id = (SELECT x.id FROM price_history x WHERE x.product_id = ph.product_id AND x.new_price > x.old_price " +
+        "ORDER BY x.change_date DESC, x.id DESC LIMIT 1)"
+    )
+    .bind(JSON.stringify(productIds))
+    .all();
+  return res.results;
+}
+
 // Newest first.
 export async function listUsdRates(db, limit) {
   const res = await db
@@ -1481,7 +1504,8 @@ export async function listUsdRates(db, limit) {
 export const BACKUP_TABLES = [
   { name: "settings", cols: [["key", "s"], ["value", "s"]], order: "key" },
   { name: "products", cols: [["id", "i"], ["name", "s"], ["kind", "s"], ["unit", "s"], ["default_sale_price", "i"],
-    ["default_purchase_price", "i"], ["note", "s"], ["active", "i"], ["created_at", "i"], ["updated_at", "i"]], order: "id" },
+    ["default_purchase_price", "i"], ["note", "s"], ["active", "i"], ["created_at", "i"], ["updated_at", "i"],
+    ["usd_price_cents", "n"]], order: "id" },
   { name: "variants", cols: [["id", "i"], ["product_id", "i"], ["name", "s"], ["active", "i"], ["created_at", "i"]], order: "id" },
   { name: "parties", cols: [["id", "i"], ["name", "s"], ["is_customer", "i"], ["is_supplier", "i"], ["phone", "s"],
     ["national_id", "s"], ["address", "s"], ["note", "s"], ["active", "i"], ["created_at", "i"], ["updated_at", "i"],

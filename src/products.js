@@ -16,6 +16,7 @@ import * as db from "./db.js";
 import { json, fail, readJson } from "./http.js";
 import { normalizeText, parseMoney, escapeLike, isUniqueError, todayTehranIso } from "./util.js";
 import { fiscalYearOfIso } from "../public/js/jalali.js";
+import { usdPriceInfo } from "./usd.js";
 
 const KINDS = ["raw", "finished"];
 const MAX_BULK_PRODUCTS = 500;
@@ -31,6 +32,7 @@ function shapeProduct(p, variants, priceHistory) {
     default_purchase_price: p.default_purchase_price,
     note: p.note,
     active: p.active,
+    usd_price_cents: p.usd_price_cents,
     variants: variants.map((v) => ({ id: v.id, name: v.name, active: v.active })),
   };
   if (priceHistory !== undefined) out.price_history = priceHistory;
@@ -55,6 +57,14 @@ function parseBody(body) {
   const note = normalizeText(body.note || "");
   if (note.length > 500) return { error: "invalid_note" };
 
+  // USD price in cents: undefined = keep the stored one, null = clear it. Finished products only.
+  let usdPriceCents;
+  if (body.usdPriceCents !== undefined) {
+    if (body.kind !== "finished" || body.usdPriceCents === null) usdPriceCents = null;
+    else if (Number.isInteger(body.usdPriceCents) && body.usdPriceCents > 0 && body.usdPriceCents <= 1e9) usdPriceCents = body.usdPriceCents;
+    else return { error: "invalid_usd_price" };
+  }
+
   const rawVariants = Array.isArray(body.variants) ? body.variants : [];
   if (rawVariants.length > 50) return { error: "too_many_variants" };
   const variants = [];
@@ -69,7 +79,7 @@ function parseBody(body) {
     });
   }
 
-  return { value: { name, kind: body.kind, unit, salePrice, purchasePrice, note, variants } };
+  return { value: { name, kind: body.kind, unit, salePrice, purchasePrice, note, usdPriceCents, variants } };
 }
 
 // Checks the variant list against what is already stored. No writes.
@@ -118,7 +128,9 @@ async function loadFull(env, id) {
     db.getVariantsOfProduct(env.DB, id),
     db.listPriceHistory(env.DB, id, 50),
   ]);
-  return shapeProduct(p, variants, priceHistory);
+  const out = shapeProduct(p, variants, priceHistory);
+  if (p.kind === "finished") out.usd = (await usdPriceInfo(env, [p])).get(p.id) || null;
+  return out;
 }
 
 async function listHandler(env, url) {
@@ -186,7 +198,8 @@ async function updateHandler(request, env, id) {
 
   const now = Date.now();
   try {
-    await db.updateProduct(env.DB, id, { ...p, now });
+    const usdPriceCents = p.usdPriceCents === undefined ? current.usd_price_cents : p.usdPriceCents;
+    await db.updateProduct(env.DB, id, { ...p, usdPriceCents, now });
   } catch (err) {
     if (isUniqueError(err)) return fail("duplicate_name", 409);
     throw err;

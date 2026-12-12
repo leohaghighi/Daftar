@@ -52,14 +52,7 @@ export async function syncUsdRates(env, from) {
   const today = todayTehranIso();
   if (!from) {
     const [last] = await db.listUsdRates(env.DB, 1);
-    if (last) {
-      from = last.rate_date;
-    } else {
-      const d = new Date(today + "T00:00:00Z");
-      d.setUTCDate(1);
-      d.setUTCMonth(d.getUTCMonth() - (FIRST_RUN_MONTHS - 1));
-      from = d.toISOString().slice(0, 10);
-    }
+    from = last ? last.rate_date : monthStartAgo(today, FIRST_RUN_MONTHS - 1);
   }
   const months = monthsBetween(from, today).slice(-MAX_MONTHS);
   const rows = [];
@@ -81,6 +74,79 @@ export async function refreshUsdIfStale(env) {
     console.error("USD rate sync failed:", err);
     await db.setSettings(env.DB, { usd_sync_at: String(Date.now()) }); // do not retry on every request
   }
+}
+
+function shiftDays(iso, days) {
+  return new Date(Date.parse(iso + "T00:00:00Z") + days * 86400000).toISOString().slice(0, 10);
+}
+
+function twoMonthsAgo(iso) {
+  const d = new Date(iso + "T00:00:00Z");
+  d.setUTCMonth(d.getUTCMonth() - 2);
+  return d.toISOString().slice(0, 10);
+}
+
+// First day of the month `months` months ago.
+function monthStartAgo(iso, months) {
+  const d = new Date(iso + "T00:00:00Z");
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() - months);
+  return d.toISOString().slice(0, 10);
+}
+
+// USD price of finished products: Map(productId -> { cents, estimated, basis_date?, rate? }).
+// Own USD price wins. Otherwise the Toman price is converted with the rate of its "basis date":
+// the date of the product's last price increase (price after that increase), or, when none is
+// recorded, 2 months ago (or the creation date if that is newer; current price).
+// A day without a stored rate uses the nearest earlier one. Products without a price are skipped.
+export async function usdPriceInfo(env, products) {
+  const out = new Map();
+  const need = [];
+  for (const p of products) {
+    if (p.usd_price_cents) out.set(p.id, { cents: p.usd_price_cents, estimated: false });
+    else need.push(p);
+  }
+  if (need.length === 0) return out;
+
+  const floor = twoMonthsAgo(todayTehranIso());
+  const increases = new Map((await db.listLastPriceIncreases(env.DB, need.map((p) => p.id))).map((r) => [r.product_id, r]));
+  const basis = [];
+  for (const p of need) {
+    const inc = increases.get(p.id);
+    if (inc) {
+      basis.push({ id: p.id, date: inc.change_date, price: inc.new_price });
+    } else {
+      const created = new Date(p.created_at + 3.5 * 3600 * 1000).toISOString().slice(0, 10);
+      basis.push({ id: p.id, date: created > floor ? created : floor, price: p.default_sale_price });
+    }
+  }
+  const priced = basis.filter((b) => b.price > 0);
+  if (priced.length === 0) return out;
+
+  // Make sure rates reach back far enough (the archive is read once; at most 24 months back).
+  const oldest = monthStartAgo(todayTehranIso(), MAX_MONTHS - 1);
+  let want = priced.reduce((m, b) => (b.date < m ? b.date : m), priced[0].date);
+  if (want < oldest) want = oldest;
+  let rates = await db.listUsdRatesSince(env.DB, shiftDays(want, -10));
+  if (rates.length === 0 || rates[0].rate_date > shiftDays(want, 5)) {
+    try {
+      await syncUsdRates(env, want);
+    } catch (err) {
+      console.error("USD rate sync failed:", err);
+    }
+    rates = await db.listUsdRatesSince(env.DB, shiftDays(want, -10));
+  }
+  if (rates.length === 0) return out;
+
+  for (const b of priced) {
+    let r = rates[0];
+    for (const x of rates) {
+      if (x.rate_date <= b.date) r = x;
+      else break;
+    }
+    out.set(b.id, { cents: Math.round((b.price * 100) / r.rate), estimated: true, basis_date: b.date, rate: r.rate });
+  }
+  return out;
 }
 
 async function overview(env) {

@@ -28,6 +28,7 @@ Single user. Hosted on Cloudflare Workers (free plan) + D1.
 - **Payroll & Expenses**: `employees` (`daily` | `monthly`, `monthly_bonus`), `payroll_months` (`production_count_milli`), `payroll_payments` (void-only), `expenses` (void-only).
 - **Archives & Settings**: `monthly_report_archives`, `settings(key, value)`.
 - **Performance Indexes**: composite indexes on `invoices`, `invoice_items`, `stock_movements`, `returns`, and `expenses`.
+- **Product USD price** (`0003_product_usd_price.sql`): `products.usd_price_cents` (nullable, finished products only; NULL = use the estimate). In `BACKUP_TABLES` + `upgradeOldBackup`.
 - **USD rates** (`0002_usd_rates.sql`): `usd_rates(rate_date, rate, source, created_at)`; rate = Toman per 1 USD (free market), `source` = `archive` | `manual`. Part of `BACKUP_TABLES`.
 
 ## Completed Features (Phases 0–7 + Groups 1–2)
@@ -44,12 +45,14 @@ Single user. Hosted on Cloudflare Workers (free plan) + D1.
 ## In Progress: USD price gap feature (approved plan, work on `dev`; Worker first, desktop/Android debugged later)
 Goal: show per product how far below the dollar-adjusted price it is sold. Commit titles are only the semver (`v1.x.0`), details in the body.
 1. DONE (v1.1.0): rates storage, auto fetch, manual entry, backup.
-2. TODO (v1.2.0): per-product USD price (integer cents, new column on `products`, add to `BACKUP_TABLES`/`upgradeOldBackup`). If empty: estimate = Toman price at the date of its last price increase in `price_history` divided by that day's rate (nearest earlier rate); if no increase is recorded, use the date 2 months ago (or the product's creation date if newer). Mark estimates as "تخمینی". Needs history loading via `syncUsdRates(env, from)`.
+2. DONE (v1.2.0): per-product USD price (`usd_price_cents`, form field in `public/js/products.js`; API `usdPriceCents`: omitted = keep, `null` = clear). `usdPriceInfo()` in `src/usd.js` returns own value or an estimate: price right after the last increase in `price_history` / that day's rate (nearest earlier rate); with no increase recorded: current price at 2 months ago (or the creation date if newer). It loads older months with `syncUsdRates(env, from)` when rates do not reach back far enough (max 24 months). `GET /api/products/:id` returns `usd = { cents, estimated, basis_date?, rate? }`. Tests: `tests/phase9.test.mjs`.
 3. TODO (v1.3.0): details page `#/reports/usd-gap` (current price, fair price today = USD price x today's rate, % and amount below).
 4. TODO (v1.4.0): Home widget + bar chart (hand-drawn SVG) in reports with a details button.
 - Skipped on purpose: priceto.day (tgju) fallback source; add only if the archive stalls. Known: the archive publishes the day's file late, so "today" can be 1 day old.
 - Pre-existing failing test: `tests/phase4.test.mjs` "bulk price update changes only selected finished products..." fails on clean `main` too (not caused by USD work).
 
 ## Watch List (future considerations)
+- `syncUsdRates` parses up to 24 monthly archive files (~25 KB each) in one request; if Cloudflare error 1102 (CPU) ever shows when old rates are loaded, lower `MAX_MONTHS` in `src/usd.js`.
+- The data-manage import (`src/data-manage.js`) does not carry `usd_price_cents`; imported products simply use the estimate.
 - `POST /api/restore` uses `json_each()` chunked into <= 48 statements (D1 50-query limit); very large multi-year datasets may eventually need multi-request restore.
 - PBKDF2 uses 100,000 iterations (`src/auth.js`); lower if Cloudflare free-plan CPU limit (error 1102) is ever hit.

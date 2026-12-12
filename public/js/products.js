@@ -7,7 +7,7 @@ import { moneyWords } from "./money-hint.js";
 import { isoToJalali, todayIso } from "./jalali.js";
 import { createDateField } from "./datepicker.js";
 import { renderStockList } from "./stock.js";
-import { h, toFaDigits, formatMoney, formatAmount, formatQty, parseMoneyInput, parseQty, currencyLabel, errorText, toast, getAppDefaults, confirmModal } from "./util.js";
+import { h, toFaDigits, formatMoney, formatAmount, formatQty, formatUsd, parseUsdInput, parseMoneyInput, parseQty, currencyLabel, errorText, toast, getAppDefaults, confirmModal } from "./util.js";
 
 const KIND_LABEL = { raw: "ماده اولیه", finished: "محصول نهایی" };
 const UNIT_SUGGESTIONS = ["عدد", "متر", "کیلوگرم", "گرم", "لیتر", "بسته", "جفت", "رول", "دست"];
@@ -115,9 +115,26 @@ export async function renderProductForm(view, idText, initialVariantId = null) {
   const saleField = h("div", null, h("label", null, "قیمت فروش (" + currencyLabel() + ")"), saleInput, saleWords);
   const purchaseField = h("div", null, h("label", null, "قیمت خرید (" + currencyLabel() + ")"), purchaseInput, purchaseWords);
 
+  const usdInput = h("input", {
+    type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "خالی = تخمینی",
+    value: product.usd_price_cents ? toFaDigits(String(product.usd_price_cents / 100).replace(".", "٫")) : "",
+  });
+  const est = product.usd;
+  const usdHint = h("div", { class: "hint" },
+    product.usd_price_cents
+      ? "قیمت دلاری ثبت‌شده. برای برگشتن به تخمین خودکار، آن را خالی کنید."
+      : est && est.estimated
+        ? "تخمینی فعلی: " + formatUsd(est.cents) + " (قیمت تاریخ " + toFaDigits(isoToJalali(est.basis_date)) +
+          " ÷ نرخ " + formatMoney(est.rate) + "). اگر خالی بگذارید همین تخمین استفاده می‌شود."
+        : isNew
+          ? "اختیاری. اگر خالی بماند، از روی قیمت فروش و نرخ دلار تخمین زده می‌شود."
+          : "تخمین ممکن نیست: قیمتی ثبت نشده یا نرخ دلار هنوز دریافت نشده است (بیشتر ← نرخ دلار آزاد).");
+  const usdField = h("div", null, h("label", null, "قیمت دلاری (دلار، اختیاری)"), usdInput, usdHint);
+
   function syncKindFields() {
     const isFinished = kindSelect.value === "finished";
     saleField.hidden = !isFinished;
+    usdField.hidden = !isFinished;
     purchaseField.hidden = isFinished;
   }
   kindSelect.addEventListener("change", syncKindFields);
@@ -134,6 +151,7 @@ export async function renderProductForm(view, idText, initialVariantId = null) {
     h("label", null, "واحد شمارش"), unitInput,
     h("datalist", { id: "unit-list" }, UNIT_SUGGESTIONS.map((u) => h("option", { value: u }))),
     saleField,
+    usdField,
     purchaseField,
     h("div", { class: "hint" }, "قیمت پیش‌فرض است و در فاکتور می‌توانید تغییرش دهید."),
     h("label", null, "تنوع‌ها (رنگ، سایز و…)"),
@@ -164,12 +182,18 @@ export async function renderProductForm(view, idText, initialVariantId = null) {
       msg.textContent = errorText("invalid_price");
       return;
     }
+    const usdCents = isFinished ? parseUsdInput(usdInput.value) : 0;
+    if (Number.isNaN(usdCents)) {
+      msg.textContent = errorText("invalid_usd_price");
+      return;
+    }
     const payload = {
       name: nameInput.value,
       kind: kindSelect.value,
       unit: unitInput.value,
       defaultSalePrice: sale,
       defaultPurchasePrice: purchase,
+      ...(isFinished ? { usdPriceCents: usdCents > 0 ? usdCents : null } : {}),
       note: noteInput.value,
       variants: variants
         .filter((v) => v.id || v.name.trim() !== "")
