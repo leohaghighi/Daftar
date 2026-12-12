@@ -49,6 +49,7 @@ function upgradeOldBackup(backup) {
   if (t.payroll_payments === undefined) t.payroll_payments = [];
   if (t.expenses === undefined) t.expenses = [];
   if (t.monthly_report_archives === undefined) t.monthly_report_archives = [];
+  if (t.usd_rates === undefined) t.usd_rates = [];
   if (Array.isArray(t.employees)) {
     for (const r of t.employees) if (r && typeof r === "object" && r.monthly_bonus === undefined) r.monthly_bonus = 0;
   }
@@ -102,7 +103,7 @@ function validate(backup) {
         if (type === "n" && v !== null && !Number.isSafeInteger(v)) return "invalid_backup";
         if (type === "sn" && v !== null && typeof v !== "string") return "invalid_backup";
       }
-      const key = t.name === "settings" ? row.key : t.name === "monthly_report_archives" ? row.jalali_year + "-" + row.jalali_month : row.id;
+      const key = t.name === "settings" ? row.key : t.name === "usd_rates" ? row.rate_date : t.name === "monthly_report_archives" ? row.jalali_year + "-" + row.jalali_month : row.id;
       if (ids[t.name].has(key)) return "invalid_backup";
       ids[t.name].add(key);
     }

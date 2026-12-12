@@ -47,6 +47,8 @@ export function makeEnv(extra = {}) {
   const sqlite = new DatabaseSync(":memory:");
   const dir = path.join(here, "..", "migrations");
   // 0001_schema.sql holds the consolidated schema; 0002+ are incremental ALTERs for live DBs.
-  sqlite.exec(fs.readFileSync(path.join(dir, "0001_schema.sql"), "utf8"));
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".sql")).sort()) {
+    sqlite.exec(fs.readFileSync(path.join(dir, f), "utf8"));
+  }
   return { DB: new FakeD1(sqlite), _sqlite: sqlite, ...extra };
 }

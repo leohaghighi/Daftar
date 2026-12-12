@@ -12,6 +12,7 @@ import { handleEmployees } from "./employees.js";
 import { handleReports } from "./reports.js";
 import { handleExpenses } from "./expenses.js";
 import { handleStock } from "./stock.js";
+import { handleUsd } from "./usd.js";
 import { handleSettings, withDefaults } from "./settings.js";
 import { handlePayments } from "./payments.js";
 import { handleAccounts } from "./accounts.js";
@@ -444,6 +445,11 @@ export default {
 
       if (path.startsWith("/api/fiscal/")) {
         const res = await handleFiscal(request, env, url);
+        if (res) return res;
+      }
+
+      if (path.startsWith("/api/usd")) {
+        const res = await handleUsd(request, env, url);
         if (res) return res;
       }
 

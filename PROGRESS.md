@@ -28,6 +28,7 @@ Single user. Hosted on Cloudflare Workers (free plan) + D1.
 - **Payroll & Expenses**: `employees` (`daily` | `monthly`, `monthly_bonus`), `payroll_months` (`production_count_milli`), `payroll_payments` (void-only), `expenses` (void-only).
 - **Archives & Settings**: `monthly_report_archives`, `settings(key, value)`.
 - **Performance Indexes**: composite indexes on `invoices`, `invoice_items`, `stock_movements`, `returns`, and `expenses`.
+- **USD rates** (`0002_usd_rates.sql`): `usd_rates(rate_date, rate, source, created_at)`; rate = Toman per 1 USD (free market), `source` = `archive` | `manual`. Part of `BACKUP_TABLES`.
 
 ## Completed Features (Phases 0–7 + Groups 1–2)
 - **Auth & Setup**: First-run setup with `SETUP_CODE`, login/logout, change password (`POST /api/change-password`).
@@ -38,6 +39,16 @@ Single user. Hosted on Cloudflare Workers (free plan) + D1.
 - **Expenses & Reports**: General expenses (`#/expenses`), SQL-aggregated monthly/annual reports (`#/reports`), fiscal year closing (`#/fiscal-close`), and production report (`#/reports/production`).
 - **Backup & Restore**: Manual JSON export/restore (`#/backup`, `BACKUP_TABLES` in `src/db.js`, `upgradeOldBackup` in `src/backup.js`), optional nightly GitHub Action (`.github/workflows/nightly-backup.yml`), and `last_backup_at` displayed on Home.
 - **UI/UX & Settings**: 5-tab bottom bar, Home dashboard with monthly KPIs & configurable shortcuts, 5 color themes (default `ocean`), collapsible settings sections, lazy-loaded & cached workshop logo/signature (`/api/settings/images`) for PDF/PNG output.
+- **USD rates (v1.1.0, app version 43, branch `dev`)**: `src/usd.js` + `public/js/usd.js` (`#/usd`, menu: More). Rates come from the public GitHub archive SamadiPour/rial-exchange-rates-archive (bonbast "sell", Toman), one ~25 KB month file per fetch; refreshed lazily by `GET /api/usd` at most every 6 h (`usd_sync_at` setting), `POST /api/usd/sync {from?}` forces it (loads up to 24 months), `POST /api/usd/manual` types a rate (manual rows are never overwritten by the archive). Tests: `tests/phase8.test.mjs` (fake archive via `globalThis.fetch`).
+
+## In Progress: USD price gap feature (approved plan, work on `dev`; Worker first, desktop/Android debugged later)
+Goal: show per product how far below the dollar-adjusted price it is sold. Commit titles are only the semver (`v1.x.0`), details in the body.
+1. DONE (v1.1.0): rates storage, auto fetch, manual entry, backup.
+2. TODO (v1.2.0): per-product USD price (integer cents, new column on `products`, add to `BACKUP_TABLES`/`upgradeOldBackup`). If empty: estimate = Toman price at the date of its last price increase in `price_history` divided by that day's rate (nearest earlier rate); if no increase is recorded, use the date 2 months ago (or the product's creation date if newer). Mark estimates as "تخمینی". Needs history loading via `syncUsdRates(env, from)`.
+3. TODO (v1.3.0): details page `#/reports/usd-gap` (current price, fair price today = USD price x today's rate, % and amount below).
+4. TODO (v1.4.0): Home widget + bar chart (hand-drawn SVG) in reports with a details button.
+- Skipped on purpose: priceto.day (tgju) fallback source; add only if the archive stalls. Known: the archive publishes the day's file late, so "today" can be 1 day old.
+- Pre-existing failing test: `tests/phase4.test.mjs` "bulk price update changes only selected finished products..." fails on clean `main` too (not caused by USD work).
 
 ## Watch List (future considerations)
 - `POST /api/restore` uses `json_each()` chunked into <= 48 statements (D1 50-query limit); very large multi-year datasets may eventually need multi-request restore.

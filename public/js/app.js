@@ -115,7 +115,7 @@ function parentHash(hash) {
   if ((m = hash.match(/^#\/employees\/(\d+)\/edit$/))) return "#/employees/" + m[1];
   if (hash.startsWith("#/employees/") || hash.startsWith("#/payroll/")) return "#/employees";
   if (hash.startsWith("#/reports/")) return "#/reports";
-  if (["#/expenses", "#/employees", "#/reports", "#/backup", "#/settings", "#/data-manage", "#/fiscal-close"].includes(hash)) return "#/more";
+  if (["#/expenses", "#/employees", "#/reports", "#/usd", "#/backup", "#/settings", "#/data-manage", "#/fiscal-close"].includes(hash)) return "#/more";
   return "#/";
 }
 
@@ -257,6 +257,7 @@ function getBreadcrumbs(hash) {
   if (hash.startsWith("#/reports/products")) return [{ label: "گزارش‌ها", href: "#/reports" }, { label: "کالاهای برتر" }];
   if (hash.startsWith("#/reports/customers/")) return [{ label: "مشتریان برتر", href: "#/reports/customers" }, { label: "کالاهای مشتری" }];
   if (hash.startsWith("#/reports/customers")) return [{ label: "گزارش‌ها", href: "#/reports" }, { label: "مشتریان برتر" }];
+  if (hash === "#/usd") return [{ label: "بیشتر", href: "#/more" }, { label: "نرخ دلار" }];
   if (hash === "#/backup") return [{ label: "بیشتر", href: "#/more" }, { label: "پشتیبان‌گیری" }];
   if (hash === "#/settings") return [{ label: "بیشتر", href: "#/more" }, { label: "تنظیمات" }];
   if (hash === "#/data-manage") return [{ label: "بیشتر", href: "#/more" }, { label: "مدیریت اطلاعات" }];
@@ -653,6 +654,9 @@ function route() {
     const yr = Number(q.get("year")) || p[0];
     const mo = q.has("month") ? Number(q.get("month")) : p[1];
     loadAndRun(seq, "./reports.js", (mod) => mod.renderCustomerRankingReport(view, yr, mo));
+  } else if (hash === "#/usd") {
+    setActiveTab("more");
+    loadAndRun(seq, "./usd.js", (mod) => mod.renderUsd(view));
   } else if (hash === "#/backup") {
     setActiveTab("more");
     loadAndRun(seq, "./backup.js", (mod) => mod.renderBackup(view));
@@ -902,6 +906,7 @@ function renderMore() {
         h("a", { class: "quick-row-item", href: "#/expenses" }, h("span", { class: "quick-row-left" }, iconSpan("💸"), "هزینه‌های عمومی"), h("span", { class: "quick-row-arrow" }, "←")),
         h("a", { class: "quick-row-item", href: "#/employees" }, h("span", { class: "quick-row-left" }, iconSpan("👷"), "کارکنان و حقوق"), h("span", { class: "quick-row-arrow" }, "←")),
         h("a", { class: "quick-row-item", href: "#/reports" }, h("span", { class: "quick-row-left" }, iconSpan("📊"), "گزارش‌ها و آمار"), h("span", { class: "quick-row-arrow" }, "←")),
+        h("a", { class: "quick-row-item", href: "#/usd" }, h("span", { class: "quick-row-left" }, iconSpan("💵"), "نرخ دلار آزاد"), h("span", { class: "quick-row-arrow" }, "←")),
         h("a", { class: "quick-row-item", href: "#/backup" }, h("span", { class: "quick-row-left" }, iconSpan("💾"), "پشتیبان‌گیری"), h("span", { class: "quick-row-arrow" }, "←")),
         h("a", { class: "quick-row-item", href: "#/fiscal-close" }, h("span", { class: "quick-row-left" }, iconSpan("🗓️"), "بستن سال مالی و آرشیو"), h("span", { class: "quick-row-arrow" }, "←")),
         h("a", { class: "quick-row-item", href: "#/data-manage" }, h("span", { class: "quick-row-left" }, iconSpan("🗂️"), "مدیریت اطلاعات"), h("span", { class: "quick-row-arrow" }, "←")),

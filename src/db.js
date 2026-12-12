@@ -1429,6 +1429,47 @@ export async function setSettings(db, values) {
   if (statements.length > 0) await db.batch(statements);
 }
 
+export async function getSettingValue(db, key) {
+  const row = await db.prepare("SELECT value FROM settings WHERE key = ?").bind(key).first();
+  return row ? row.value : null;
+}
+
+// ---------------------------------------------------------------------------
+// USD rates (free-market Toman per 1 USD, one row per Gregorian day)
+// ---------------------------------------------------------------------------
+
+// rows: [[isoDate, tomanPerUsd], ...]. Archive rows never overwrite a manual entry.
+export async function upsertArchiveUsdRates(db, rows, now) {
+  if (rows.length === 0) return;
+  await db
+    .prepare(
+      "INSERT INTO usd_rates (rate_date, rate, source, created_at) " +
+        "SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), 'archive', ? FROM json_each(?) WHERE true " +
+        "ON CONFLICT(rate_date) DO UPDATE SET rate = excluded.rate WHERE usd_rates.source = 'archive'"
+    )
+    .bind(now, JSON.stringify(rows))
+    .run();
+}
+
+export async function setManualUsdRate(db, date, rate, now) {
+  await db
+    .prepare(
+      "INSERT INTO usd_rates (rate_date, rate, source, created_at) VALUES (?, ?, 'manual', ?) " +
+        "ON CONFLICT(rate_date) DO UPDATE SET rate = excluded.rate, source = 'manual'"
+    )
+    .bind(date, rate, now)
+    .run();
+}
+
+// Newest first.
+export async function listUsdRates(db, limit) {
+  const res = await db
+    .prepare("SELECT rate_date, rate, source FROM usd_rates ORDER BY rate_date DESC LIMIT ?")
+    .bind(limit)
+    .all();
+  return res.results;
+}
+
 // ---------------------------------------------------------------------------
 // Backup / restore
 // ---------------------------------------------------------------------------
@@ -1480,6 +1521,7 @@ export const BACKUP_TABLES = [
     ["received_payments_total", "i"], ["production_qty_milli", "i"], ["production_approx_amount", "i"],
     ["employee_production_milli", "i"], ["top_customers_json", "s"], ["top_products_json", "s"],
     ["source", "s"], ["created_at", "i"]], order: "jalali_year, jalali_month" },
+  { name: "usd_rates", cols: [["rate_date", "s"], ["rate", "i"], ["source", "s"], ["created_at", "i"]], order: "rate_date" },
 ];
 
 // Returns { tableName: [row objects] } for every table in BACKUP_TABLES (one batch = one snapshot).
