@@ -251,6 +251,7 @@ function getBreadcrumbs(hash) {
   if (/^#\/payroll\/\d+\/\d+\/\d+\/pay$/.test(hash)) return [{ label: "کارکنان و حقوق", href: "#/employees" }, { label: "پرداخت حقوق" }];
   if (/^#\/payroll\//.test(hash)) return [{ label: "کارکنان و حقوق", href: "#/employees" }, { label: "ثبت کارکرد" }];
   if (hash === "#/reports") return [{ label: "بیشتر", href: "#/more" }, { label: "گزارش‌ها" }];
+  if (hash === "#/reports/usd-gap") return [{ label: "گزارش‌ها", href: "#/reports" }, { label: "زیر قیمت (دلار)" }];
   if (hash === "#/reports/production") return [{ label: "گزارش‌ها", href: "#/reports" }, { label: "تولید" }];
   if (hash.startsWith("#/reports/monthly")) return [{ label: "گزارش‌ها", href: "#/reports" }, { label: "جزئیات ماه به ماه" }];
   if (hash === "#/reports/yearly-sales") return [{ label: "گزارش‌ها", href: "#/reports" }, { label: "مقایسهٔ فروش سالانه" }];
@@ -620,6 +621,9 @@ function route() {
   } else if (hash === "#/reports") {
     setActiveTab("more");
     loadAndRun(seq, "./reports.js", (mod) => mod.renderReports(view));
+  } else if (hash === "#/reports/usd-gap") {
+    setActiveTab("more");
+    loadAndRun(seq, "./usd.js", (mod) => mod.renderUsdGap(view));
   } else if (hash === "#/reports/production") {
     setActiveTab("more");
     loadAndRun(seq, "./reports.js", (mod) => mod.renderProductionReport(view));

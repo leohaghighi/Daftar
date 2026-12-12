@@ -4,6 +4,7 @@
 //
 //   GET  /api/usd         -> { ok, latest, rates: [newest first, 60 days], syncedAt }
 //                            (re-reads the archive at most every 6 hours)
+//   GET  /api/usd/gap     -> { ok, latest, items: [{ id, name, sale_price, fair_price, gap, gap_permille, usd_cents, estimated }], skipped }
 //   POST /api/usd/sync    { from?: "YYYY-MM-DD" } -> read the archive now (older `from` = load older months)
 //   POST /api/usd/manual  { date, rate }          -> rate typed by the owner for one day (Toman)
 
@@ -149,6 +150,36 @@ export async function usdPriceInfo(env, products) {
   return out;
 }
 
+// Gap report: for each active finished product with a Toman price and a USD price (own or
+// estimated), fair price today = USD price x newest rate; gap = fair - price (positive = below).
+// gap_permille is the gap in tenths of a percent of the fair price. Most "below" first.
+export async function usdGapReport(env) {
+  await refreshUsdIfStale(env);
+  const [latest] = await db.listUsdRates(env.DB, 1);
+  const products = await db.listProducts(env.DB, { kind: "finished", includeArchived: false });
+  if (!latest) return { latest: null, items: [], skipped: products.length };
+  const info = await usdPriceInfo(env, products);
+  const items = [];
+  for (const p of products) {
+    const u = info.get(p.id);
+    const fair = u ? Math.round((u.cents * latest.rate) / 100) : 0;
+    if (p.default_sale_price <= 0 || fair <= 0) continue;
+    const gap = fair - p.default_sale_price;
+    items.push({
+      id: p.id,
+      name: p.name,
+      sale_price: p.default_sale_price,
+      fair_price: fair,
+      gap,
+      gap_permille: Math.round((gap * 1000) / fair),
+      usd_cents: u.cents,
+      estimated: u.estimated,
+    });
+  }
+  items.sort((a, b) => b.gap_permille - a.gap_permille);
+  return { latest, items, skipped: products.length - items.length };
+}
+
 async function overview(env) {
   const rates = await db.listUsdRates(env.DB, 60);
   const syncedAt = Number(await db.getSettingValue(env.DB, "usd_sync_at")) || 0;
@@ -162,6 +193,10 @@ export async function handleUsd(request, env, url) {
   if (path === "/api/usd" && method === "GET") {
     await refreshUsdIfStale(env);
     return json(await overview(env));
+  }
+
+  if (path === "/api/usd/gap" && method === "GET") {
+    return json({ ok: true, ...(await usdGapReport(env)) });
   }
 
   if (path === "/api/usd/sync" && method === "POST") {

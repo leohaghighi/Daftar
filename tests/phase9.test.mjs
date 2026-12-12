@@ -122,3 +122,37 @@ test("no rates at all: no estimate; backup keeps the USD price and old backups r
   assert.equal((await call("POST", "/api/restore", { confirm: true, backup: old })).status, 200);
   assert.equal((await call("GET", "/api/products/" + own.id)).product.usd_price_cents, null);
 });
+
+test("gap report: fair price = USD price x newest rate, most underpriced first", async () => {
+  const { call } = await setup();
+  const make = async (name, price, usdPriceCents) => (await call("POST", "/api/products", {
+    name, kind: "finished", unit: "pcs", defaultSalePrice: price, usdPriceCents, variants: [],
+  })).product;
+
+  // No rate yet (the fake network is down): nothing to compare with.
+  await make("A", 2500000, 1000);
+  const empty = await call("GET", "/api/usd/gap");
+  assert.equal(empty.latest, null);
+  assert.deepEqual(empty.items, []);
+  assert.equal(empty.skipped, 1);
+
+  await rates(call, [[today, 300000]]);
+  await make("B", 3300000, 1000);           // $10 x 300000 = 3,000,000 -> above
+  await make("C", 0, 1000);                 // no price -> skipped
+  await make("D", 600000, undefined);       // no own USD price -> estimate from today's rate: fair = price
+  await call("POST", "/api/products", { name: "Clay", kind: "raw", unit: "kg", defaultPurchasePrice: 5, variants: [] });
+
+  const r = await call("GET", "/api/usd/gap");
+  assert.equal(r.latest.rate, 300000);
+  assert.deepEqual(r.items.map((i) => i.name), ["A", "D", "B"]);
+  const [a, d, b] = r.items;
+  assert.equal(a.fair_price, 3000000);
+  assert.equal(a.gap, 500000);
+  assert.equal(a.gap_permille, 167); // 500000 / 3000000 = 16.7 %
+  assert.equal(a.estimated, false);
+  assert.equal(d.estimated, true);
+  assert.equal(d.gap, 0);
+  assert.equal(b.gap, -300000);
+  assert.equal(b.gap_permille, -100);
+  assert.equal(r.skipped, 1); // C
+});

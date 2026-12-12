@@ -5,7 +5,7 @@ import { api } from "./api.js";
 import { createDateField } from "./datepicker.js";
 import { moneyWords } from "./money-hint.js";
 import { isoToJalali, todayIso } from "./jalali.js";
-import { h, toFaDigits, formatMoney, currencyLabel, parseMoneyInput, errorText, toast } from "./util.js";
+import { h, toFaDigits, formatMoney, formatUsd, currencyLabel, parseMoneyInput, errorText, toast } from "./util.js";
 
 const SOURCE_LABEL = { archive: "خودکار", manual: "دستی" };
 
@@ -82,7 +82,8 @@ function draw(view, data) {
         : h("div", { class: "empty" }, "هنوز نرخی دریافت نشده است. دکمه‌ی به‌روزرسانی را بزنید."),
       h("div", { class: "hint", style: "margin-top:8px" },
         "نرخ فروش بازار آزاد، از آرشیو عمومی bonbast روی GitHub. ممکن است تا یک روز عقب باشد."),
-      refreshBtn
+      refreshBtn,
+      h("a", { class: "btn btn-block", href: "#/reports/usd-gap", style: "margin-top:8px" }, "گزارش زیر قیمت (نسبت به دلار)")
     ),
     form,
     h("div", { class: "card" },
@@ -96,5 +97,59 @@ function draw(view, data) {
         )
       )
     )
+  );
+}
+
+function percentText(permille) {
+  return toFaDigits((Math.abs(permille) / 10).toFixed(1).replace(/\.0$/, "").replace(".", "٫"));
+}
+
+// Products compared with the dollar: price today vs. (USD price x today's rate).
+export async function renderUsdGap(view) {
+  view.replaceChildren(h("div", { class: "empty" }, "در حال بارگذاری…"));
+  const res = await api("/api/usd/gap");
+  if (!res.ok) {
+    view.replaceChildren(
+      h("div", { class: "empty" }, errorText(res.error)),
+      h("a", { class: "btn btn-block", href: "#/reports" }, "بازگشت")
+    );
+    return;
+  }
+  const title = h("h1", { class: "page-title" }, "کالاها نسبت به دلار");
+  if (!res.latest) {
+    view.replaceChildren(
+      title,
+      h("div", { class: "empty" }, "نرخ دلار هنوز دریافت نشده است."),
+      h("a", { class: "btn btn-block", href: "#/usd" }, "نرخ دلار آزاد")
+    );
+    return;
+  }
+  const below = res.items.filter((i) => i.gap > 0).length;
+  view.replaceChildren(
+    title,
+    h("div", { class: "card" },
+      h("div", null, "نرخ دلار: " + formatMoney(res.latest.rate) + " (" + toFaDigits(isoToJalali(res.latest.rate_date)) + ")"),
+      h("div", null, toFaDigits(res.items.length) + " کالا بررسی شد؛ " + toFaDigits(below) + " کالا زیر قیمت دلاری است."),
+      h("div", { class: "hint", style: "margin-top:8px" },
+        "قیمت منصفانه = قیمت دلاری کالا × نرخ امروز. کالاهای «تخمینی» قیمت دلاری ثبت‌شده ندارند و از روی آخرین افزایش قیمت حساب شده‌اند."),
+      res.skipped > 0
+        ? h("div", { class: "hint" }, toFaDigits(res.skipped) + " کالا به‌دلیل نداشتن قیمت نمایش داده نشد.")
+        : null
+    ),
+    ...res.items.map((i) => {
+      const tone = i.gap_permille >= 200 ? "unpaid" : i.gap_permille >= 50 ? "partial" : "paid";
+      const label = i.gap > 0 ? percentText(i.gap_permille) + "٪ زیر قیمت"
+        : i.gap < 0 ? percentText(i.gap_permille) + "٪ بالاتر از قیمت دلاری"
+        : "هم‌قیمت با دلار";
+      return h("div", { class: "card" },
+        h("div", { style: "display:flex;justify-content:space-between;align-items:center;gap:8px" },
+          h("a", { href: "#/products/" + i.id, style: "font-weight:700" }, toFaDigits(i.name)),
+          h("span", { class: "badge " + tone }, label)),
+        h("div", { class: "hint" }, "قیمت فعلی: " + formatMoney(i.sale_price)),
+        h("div", { class: "hint" },
+          "قیمت منصفانه امروز: " + formatMoney(i.fair_price) + " (" + formatUsd(i.usd_cents) + (i.estimated ? "، تخمینی" : "") + ")"),
+        i.gap !== 0 ? h("div", { class: "hint" }, (i.gap > 0 ? "کمتر از منصفانه: " : "بیشتر از منصفانه: ") + formatMoney(Math.abs(i.gap))) : null
+      );
+    })
   );
 }
