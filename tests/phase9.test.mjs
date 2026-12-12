@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import worker from "../src/index.js";
 import { sha256Hex } from "../src/auth.js";
 import { todayTehranIso } from "../src/util.js";
+import { seasonStartTwoMonthsAgo } from "../src/usd.js";
 import { makeEnv } from "./d1-shim.mjs";
 
 const realFetch = globalThis.fetch;
@@ -80,15 +81,14 @@ test("estimate: last price increase date, else 2 months ago or creation date", a
   assert.equal(fresh.usd.rate, 300000);
   assert.equal(fresh.usd.cents, 200); // 600000 / 300000 = 2.00 USD
 
-  // Old product without price history: basis = 2 months ago, nearest earlier rate (-70 days).
+  // Old product without price history: basis = season start of 2 months ago; no earlier rate
+  // exists, so the oldest stored one (-70 days) is used.
   const old = (await call("POST", "/api/products", {
     name: "Old", kind: "finished", unit: "pcs", defaultSalePrice: 500000, variants: [],
   })).product;
   env._sqlite.prepare("UPDATE products SET created_at = ? WHERE id = ?").run(Date.now() - 300 * 86400000, old.id);
   const oldInfo = (await call("GET", "/api/products/" + old.id)).product.usd;
-  const twoMonths = new Date(today + "T00:00:00Z");
-  twoMonths.setUTCMonth(twoMonths.getUTCMonth() - 2);
-  assert.equal(oldInfo.basis_date, twoMonths.toISOString().slice(0, 10));
+  assert.equal(oldInfo.basis_date, seasonStartTwoMonthsAgo(today));
   assert.equal(oldInfo.rate, 100000);
   assert.equal(oldInfo.cents, 500); // 500000 / 100000 = 5.00 USD
 
@@ -155,4 +155,10 @@ test("gap report: fair price = USD price x newest rate, most underpriced first",
   assert.equal(b.gap, -300000);
   assert.equal(b.gap_permille, -100);
   assert.equal(r.skipped, 1); // C
+});
+
+test("without a price date the base is the start of the season of two months ago", () => {
+  assert.equal(seasonStartTwoMonthsAgo("2026-12-13"), "2026-09-23"); // 22 Azar 1405 -> 1 Mehr 1405
+  assert.equal(seasonStartTwoMonthsAgo("2026-10-20"), "2026-06-22"); // 28 Mehr -> 28 Mordad -> 1 Tir
+  assert.equal(seasonStartTwoMonthsAgo("2026-03-25"), "2025-12-22"); // 5 Farvardin 1405 -> Bahman 1404 -> 1 Dey 1404
 });

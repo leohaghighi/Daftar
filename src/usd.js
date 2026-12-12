@@ -11,6 +11,7 @@
 import * as db from "./db.js";
 import { json, fail, readJson } from "./http.js";
 import { parseMoney, isIsoDate, todayTehranIso } from "./util.js";
+import { isoToJalaliParts, jalaliToGregorian } from "../public/js/jalali.js";
 
 const ARCHIVE = "https://raw.githubusercontent.com/SamadiPour/rial-exchange-rates-archive/main/gregorian";
 const SYNC_EVERY_MS = 6 * 3600 * 1000;
@@ -81,10 +82,14 @@ function shiftDays(iso, days) {
   return new Date(Date.parse(iso + "T00:00:00Z") + days * 86400000).toISOString().slice(0, 10);
 }
 
-function twoMonthsAgo(iso) {
-  const d = new Date(iso + "T00:00:00Z");
-  d.setUTCMonth(d.getUTCMonth() - 2);
-  return d.toISOString().slice(0, 10);
+// Two Jalali months ago, moved back to the first day of that season
+// (Farvardin 1, Tir 1, Mehr 1 or Dey 1). Example: 22 Azar -> 1 Mehr.
+export function seasonStartTwoMonthsAgo(iso) {
+  let [jy, jm] = isoToJalaliParts(iso);
+  jm -= 2;
+  if (jm < 1) { jm += 12; jy -= 1; }
+  const [gy, gm, gd] = jalaliToGregorian(jy, jm - ((jm - 1) % 3), 1);
+  return gy + "-" + String(gm).padStart(2, "0") + "-" + String(gd).padStart(2, "0");
 }
 
 // First day of the month `months` months ago.
@@ -98,7 +103,8 @@ function monthStartAgo(iso, months) {
 // USD price of finished products: Map(productId -> { cents, estimated, basis_date?, rate? }).
 // Own USD price wins. Otherwise the Toman price is converted with the rate of its "basis date":
 // the date of the product's last price increase (price after that increase), or, when none is
-// recorded, 2 months ago (or the creation date if that is newer; current price).
+// recorded, the start of the season of 2 months ago (or the creation date if that is newer;
+// current price).
 // A day without a stored rate uses the nearest earlier one. Products without a price are skipped.
 export async function usdPriceInfo(env, products) {
   const out = new Map();
@@ -109,7 +115,7 @@ export async function usdPriceInfo(env, products) {
   }
   if (need.length === 0) return out;
 
-  const floor = twoMonthsAgo(todayTehranIso());
+  const floor = seasonStartTwoMonthsAgo(todayTehranIso());
   const increases = new Map((await db.listLastPriceIncreases(env.DB, need.map((p) => p.id))).map((r) => [r.product_id, r]));
   const basis = [];
   for (const p of need) {
