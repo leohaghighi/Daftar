@@ -105,7 +105,7 @@ test("bulk price update changes only selected finished products and leaves old i
   // Existing invoice keeps original unit_price
   const invAfter = await call("GET", "/api/invoices/" + inv.id);
   assert.equal(invAfter.invoice.total, 100000);
-  assert.equal(invAfter.items[0].unit_price, 100000);
+  assert.equal(invAfter.invoice.items[0].unit_price, 100000);
 });
 
 test("backup round trip includes price_history and old backups still restore", async () => {
