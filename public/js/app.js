@@ -197,6 +197,7 @@ window.__ledgerAfterSave = (fallbackHash) => {
 };
 
 function getBreadcrumbs(hash) {
+  let m;
   if (isDmReturnDetail(hash)) {
     const tail = hash.startsWith("#/accounts/")
       ? "صورتحساب"
