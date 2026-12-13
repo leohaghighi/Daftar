@@ -111,7 +111,13 @@ export async function openAndroidDatabase(migrationFiles) {
     const sql = await res.text();
     const stmts = splitSqlStatements(sql);
     for (const stmt of stmts) {
-      await db.execute(stmt + ";", false);
+      try {
+        await db.execute(stmt + ";", false);
+      } catch (err) {
+        const msg = String(err && err.message ? err.message : err).toLowerCase();
+        if (/^alter\s+table/i.test(stmt) && msg.includes("duplicate column name")) continue;
+        throw err;
+      }
     }
     await db.run("INSERT INTO d1_migrations (name) VALUES (?)", [name], false);
   }

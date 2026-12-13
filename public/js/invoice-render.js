@@ -210,8 +210,8 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
   const c = P.cols;
   const hasAnyItemNote = inv.items.some((it) => it.note && it.note.trim());
   const hasAnyItemDiscount = inv.items.some((it) =>
-    (it.discount || 0) > 0 ||
-    (it.discount_percent_milli !== null && it.discount_percent_milli !== undefined && it.discount_percent_milli > 0)
+    (it.item_discount || 0) > 0 ||
+    (it.item_discount_percent_milli !== null && it.item_discount_percent_milli !== undefined && it.item_discount_percent_milli > 0)
   );
   const discColW = hasAnyItemDiscount ? (size === "a5" ? 16 : 21) * mm : 0;
   const fixed = [c.row, c.qty, c.unit, c.price, c.total].map((v) => v * mm);
@@ -250,9 +250,9 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
       width: discColW,
       kind: "n",
       value: (it) => {
-        if (!((it.discount || 0) > 0)) return "—";
-        const hasPct = it.discount_percent_milli !== null && it.discount_percent_milli !== undefined && it.discount_percent_milli > 0;
-        return hasPct ? formatAmount(it.discount) + " (" + formatPercent(it.discount_percent_milli) + ")" : formatAmount(it.discount);
+        if (!((it.item_discount || 0) > 0)) return "—";
+        const hasPct = it.item_discount_percent_milli !== null && it.item_discount_percent_milli !== undefined && it.item_discount_percent_milli > 0;
+        return hasPct ? formatAmount(it.item_discount) + " (" + formatPercent(it.item_discount_percent_milli) + ")" : formatAmount(it.item_discount);
       },
     });
   }

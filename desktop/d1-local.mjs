@@ -77,8 +77,23 @@ function applyMigrations(sqlite, migrationsDir) {
   for (const file of files) {
     if (applied.has(file)) continue;
     const sql = fs.readFileSync(path.join(migrationsDir, file), "utf8");
+    const stmts = sql
+      .split("\n")
+      .filter((line) => !line.trimStart().startsWith("--"))
+      .join("\n")
+      .split(";")
+      .map((s) => s.trim())
+      .filter(Boolean);
     const runMigration = sqlite.transaction(() => {
-      sqlite.exec(sql);
+      for (const stmt of stmts) {
+        try {
+          sqlite.exec(stmt + ";");
+        } catch (err) {
+          const msg = String(err && err.message ? err.message : err).toLowerCase();
+          if (/^alter\s+table/i.test(stmt) && msg.includes("duplicate column name")) continue;
+          throw err;
+        }
+      }
       sqlite.prepare("INSERT INTO d1_migrations (name) VALUES (?)").run(file);
     });
     runMigration();

@@ -388,16 +388,16 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
   // Lines
   const lines = editing
     ? old.items.map((it) => {
-        const hasPct = it.discount_percent_milli !== null && it.discount_percent_milli !== undefined && it.discount_percent_milli > 0;
-        const hasDisc = (it.discount || 0) > 0 || hasPct;
+        const hasPct = it.item_discount_percent_milli !== null && it.item_discount_percent_milli !== undefined && it.item_discount_percent_milli > 0;
+        const hasDisc = (it.item_discount || 0) > 0 || hasPct;
         return {
           variantId: it.variant_id,
           qtyText: it.qty_milli ? formatQty(it.qty_milli) : "",
           priceText: formatAmount(it.unit_price),
           discountMode: hasPct ? "percent" : "amount",
           discountText: hasPct
-            ? formatQty(it.discount_percent_milli).replace("٫", "/")
-            : (it.discount > 0 ? formatAmount(it.discount) : ""),
+            ? formatQty(it.item_discount_percent_milli).replace("٫", "/")
+            : (it.item_discount > 0 ? formatAmount(it.item_discount) : ""),
           showDiscount: hasDisc,
           note: it.note ? toFaDigits(it.note) : "",
           showNote: !!(it.note && it.note.trim()),
@@ -1049,12 +1049,12 @@ export async function renderInvoiceDetail(view, id) {
   if (!(inv.type === "sale" && inv.show_balance && inv.party_id && !isVoid)) delete inv.balance_info;
   const kv = (k, v) => h("div", { class: "kv" }, h("span", { class: "k" }, k), h("span", null, v));
 
-  const hasRowDiscount = inv.items.some((it) => (it.discount || 0) > 0 || (it.discount_percent_milli !== null && it.discount_percent_milli !== undefined && it.discount_percent_milli > 0));
+  const hasRowDiscount = inv.items.some((it) => (it.item_discount || 0) > 0 || (it.item_discount_percent_milli !== null && it.item_discount_percent_milli !== undefined && it.item_discount_percent_milli > 0));
   const rows = inv.items.map((it, i) => {
-    const rowDisc = (it.discount || 0) > 0
-      ? (it.discount_percent_milli !== null && it.discount_percent_milli !== undefined && it.discount_percent_milli > 0
-          ? formatPercent(it.discount_percent_milli) + " (" + formatAmount(it.discount) + ")"
-          : formatAmount(it.discount))
+    const rowDisc = (it.item_discount || 0) > 0
+      ? (it.item_discount_percent_milli !== null && it.item_discount_percent_milli !== undefined && it.item_discount_percent_milli > 0
+          ? formatPercent(it.item_discount_percent_milli) + " (" + formatAmount(it.item_discount) + ")"
+          : formatAmount(it.item_discount))
       : "—";
     return h("tr", null,
       h("td", null, toFaDigits(String(i + 1))),

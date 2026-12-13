@@ -71,10 +71,11 @@ func main() {
 		fmt.Println("  1) Deploy New Panel (1 Worker + 1 D1 Database)")
 		fmt.Println("  2) Update an Existing Panel")
 		fmt.Println("  3) Update ALL Saved Panels")
-		fmt.Println("  4) List Saved Panels")
-		fmt.Println("  5) Exit")
+		fmt.Println("  4) Discover Panels from Cloudflare Account")
+		fmt.Println("  5) List Saved Panels")
+		fmt.Println("  6) Exit")
 
-		choice := prompt("\nEnter choice (1-5): ")
+		choice := prompt("\nEnter choice (1-6): ")
 		switch choice {
 		case "1":
 			deployNew(&cfg, cfgPath)
@@ -83,8 +84,10 @@ func main() {
 		case "3":
 			updateAll(&cfg, cfgPath)
 		case "4":
-			listDeployments(&cfg)
+			syncFromCloudflare(&cfg, cfgPath)
 		case "5":
+			listDeployments(&cfg)
+		case "6":
 			return
 		default:
 			fmt.Println("Invalid choice.")
@@ -368,11 +371,25 @@ func deployNew(cfg *ConfigStore, cfgPath string) {
 
 func updateOne(cfg *ConfigStore, cfgPath string) {
 	if len(cfg.Deployments) == 0 {
-		fmt.Println("No saved panels yet. Deploy one first (option 1).")
-		return
+		ans := strings.ToLower(prompt("No saved panels. Scan your Cloudflare account for deployed panels? [Y/n]: "))
+		if ans == "" || ans == "y" || ans == "yes" {
+			if !syncFromCloudflare(cfg, cfgPath) || len(cfg.Deployments) == 0 {
+				return
+			}
+		} else {
+			return
+		}
 	}
 	listDeployments(cfg)
+	fmt.Println("  0) Scan Cloudflare account for more panels")
 	idxStr := prompt("Enter panel number to update: ")
+	if idxStr == "0" {
+		if !syncFromCloudflare(cfg, cfgPath) || len(cfg.Deployments) == 0 {
+			return
+		}
+		listDeployments(cfg)
+		idxStr = prompt("Enter panel number to update: ")
+	}
 	idx, err := strconv.Atoi(idxStr)
 	if err != nil || idx < 1 || idx > len(cfg.Deployments) {
 		fmt.Println("Invalid selection.")
@@ -398,8 +415,14 @@ func updateOne(cfg *ConfigStore, cfgPath string) {
 
 func updateAll(cfg *ConfigStore, cfgPath string) {
 	if len(cfg.Deployments) == 0 {
-		fmt.Println("No saved panels yet.")
-		return
+		ans := strings.ToLower(prompt("No saved panels. Scan your Cloudflare account for deployed panels? [Y/n]: "))
+		if ans == "" || ans == "y" || ans == "yes" {
+			if !syncFromCloudflare(cfg, cfgPath) || len(cfg.Deployments) == 0 {
+				return
+			}
+		} else {
+			return
+		}
 	}
 	fmt.Printf("\nDownloading latest Daftar from GitHub to update %d panel(s)...\n", len(cfg.Deployments))
 	bundle, err := downloadRepoBundle()
@@ -451,6 +474,122 @@ func listDeployments(cfg *ConfigStore) {
 	for i, d := range cfg.Deployments {
 		fmt.Printf("  %d) %s | Worker: %s | DB: %s | URL: %s\n", i+1, d.Label, d.WorkerName, d.DBName, d.URL)
 	}
+}
+
+func syncFromCloudflare(cfg *ConfigStore, cfgPath string) bool {
+	token, accID := acquireTokenAndAccount(cfg)
+	if token == "" || accID == "" {
+		return false
+	}
+	fmt.Println("\nScanning Cloudflare account for deployed Daftar panels...")
+	found, err := discoverCloudflarePanels(token, accID)
+	if err != nil {
+		fmt.Println("Failed to scan Cloudflare:", err)
+		return false
+	}
+	if len(found) == 0 {
+		fmt.Println("No Daftar panels (Workers with DB + ASSETS bindings) found on this account.")
+		return false
+	}
+	added := 0
+	for _, dep := range found {
+		exists := false
+		for _, ex := range cfg.Deployments {
+			if ex.AccountID == dep.AccountID && ex.WorkerName == dep.WorkerName {
+				exists = true
+				break
+			}
+		}
+		upsertDeployment(cfg, dep)
+		if !exists {
+			added++
+		}
+	}
+	saveConfig(cfgPath, cfg)
+	fmt.Printf("Found %d panel(s) on Cloudflare (%d newly saved).\n", len(found), added)
+	for i, d := range found {
+		fmt.Printf("  %d) %s | DB: %s | URL: %s\n", i+1, d.WorkerName, d.DBName, d.URL)
+	}
+	return true
+}
+
+func discoverCloudflarePanels(token, accID string) ([]Deployment, error) {
+	res, err := cfRequest("GET", "/accounts/"+accID+"/workers/scripts", token, nil, "")
+	if err != nil {
+		return nil, err
+	}
+	var scripts []struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(res, &scripts); err != nil {
+		return nil, err
+	}
+
+	dbNameByID := make(map[string]string)
+	if d1Res, err := cfRequest("GET", "/accounts/"+accID+"/d1/database?per_page=100", token, nil, ""); err == nil {
+		var dbs []d1Database
+		if json.Unmarshal(d1Res, &dbs) == nil {
+			for _, d := range dbs {
+				if d.UUID != "" {
+					dbNameByID[d.UUID] = d.Name
+				}
+			}
+		}
+	}
+
+	sub := getAccountSubdomain(token, accID)
+	var out []Deployment
+	for _, sc := range scripts {
+		if sc.ID == "" {
+			continue
+		}
+		sRes, err := cfRequest("GET", "/accounts/"+accID+"/workers/scripts/"+sc.ID+"/settings", token, nil, "")
+		if err != nil {
+			continue
+		}
+		var settings struct {
+			Bindings []struct {
+				Type string `json:"type"`
+				Name string `json:"name"`
+				ID   string `json:"id"`
+			} `json:"bindings"`
+		}
+		if json.Unmarshal(sRes, &settings) != nil {
+			continue
+		}
+		var dbID string
+		var hasAssets bool
+		for _, b := range settings.Bindings {
+			if b.Type == "d1" && b.Name == "DB" && b.ID != "" {
+				dbID = b.ID
+			}
+			if b.Type == "assets" && b.Name == "ASSETS" {
+				hasAssets = true
+			}
+		}
+		if dbID == "" || !hasAssets {
+			continue
+		}
+		liveURL := fmt.Sprintf("https://%s.<your-subdomain>.workers.dev", sc.ID)
+		if sub != "" {
+			liveURL = fmt.Sprintf("https://%s.%s.workers.dev", sc.ID, sub)
+		}
+		dbName := dbNameByID[dbID]
+		if dbName == "" {
+			dbName = dbID
+		}
+		out = append(out, Deployment{
+			Label:      strings.TrimPrefix(sc.ID, "daftar-"),
+			AccountID:  accID,
+			APIToken:   token,
+			WorkerName: sc.ID,
+			DBName:     dbName,
+			DBID:       dbID,
+			URL:        liveURL,
+			UpdatedAt:  time.Now().Format(time.RFC3339),
+		})
+	}
+	return out, nil
 }
 
 func upsertDeployment(cfg *ConfigStore, dep Deployment) {
@@ -698,14 +837,41 @@ func applyMigrations(token, accID, dbID string, migrations map[string]string) er
 			continue
 		}
 		fmt.Printf("      Running migration %s...\n", name)
-		if _, err := d1Query(token, accID, dbID, migrations[name], nil); err != nil {
-			return fmt.Errorf("migration %s failed: %w", name, err)
+		for _, stmt := range splitSQLStatements(migrations[name]) {
+			if _, err := d1Query(token, accID, dbID, stmt+";", nil); err != nil {
+				lowerErr := strings.ToLower(err.Error())
+				lowerStmt := strings.ToLower(strings.TrimSpace(stmt))
+				if strings.HasPrefix(lowerStmt, "alter table") && strings.Contains(lowerErr, "duplicate column name") {
+					fmt.Printf("      Skipping already-present column in %s.\n", name)
+					continue
+				}
+				return fmt.Errorf("migration %s failed: %w", name, err)
+			}
 		}
 		if _, err := d1Query(token, accID, dbID, "INSERT INTO d1_migrations (name) VALUES (?);", []any{name}); err != nil {
 			return fmt.Errorf("recording migration %s failed: %w", name, err)
 		}
 	}
 	return nil
+}
+
+func splitSQLStatements(sqlText string) []string {
+	var cleaned strings.Builder
+	for _, line := range strings.Split(sqlText, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "--") {
+			continue
+		}
+		cleaned.WriteString(line)
+		cleaned.WriteByte('\n')
+	}
+	var stmts []string
+	for _, part := range strings.Split(cleaned.String(), ";") {
+		s := strings.TrimSpace(part)
+		if s != "" {
+			stmts = append(stmts, s)
+		}
+	}
+	return stmts
 }
 
 func assetMimeType(assetPath string) string {
