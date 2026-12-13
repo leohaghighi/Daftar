@@ -362,6 +362,7 @@ export default {
         const salt = randomHex(16);
         const hash = await hashPassword(newPassword, salt, PBKDF2_ITERATIONS);
         await db.updateUserPassword(env.DB, me.user_id, { hash, salt, iterations: PBKDF2_ITERATIONS });
+        await db.deleteOtherSessions(env.DB, me.user_id, me.tokenHash);
         return json({ ok: true });
       }
 

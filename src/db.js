@@ -69,6 +69,14 @@ export async function deleteSession(db, tokenHash) {
   await db.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(tokenHash).run();
 }
 
+// Logs a user out everywhere except the session with keepTokenHash (null keeps none).
+export async function deleteOtherSessions(db, userId, keepTokenHash) {
+  await db
+    .prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash IS NOT ?")
+    .bind(userId, keepTokenHash)
+    .run();
+}
+
 export async function deleteExpiredSessions(db, now) {
   await db.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now).run();
 }
