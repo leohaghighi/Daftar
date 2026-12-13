@@ -76,7 +76,11 @@ function upgradeOldBackup(backup) {
     }
   }
   if (Array.isArray(t.invoice_items)) {
-    for (const r of t.invoice_items) if (r && typeof r === "object" && r.note === undefined) r.note = "";
+    for (const r of t.invoice_items) if (r && typeof r === "object") {
+      if (r.note === undefined) r.note = "";
+      if (r.discount === undefined) r.discount = 0;
+      if (r.discount_percent_milli === undefined) r.discount_percent_milli = null;
+    }
   }
   if (Array.isArray(t.returns)) {
     for (const r of t.returns) if (r && typeof r === "object" && r.private_note === undefined) r.private_note = "";

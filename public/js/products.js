@@ -1,6 +1,6 @@
 // public/js/products.js
-// Unified product & stock detail screen (with collapsible sections for stock adjustment,
-// stock movement history, product edit/variants, and sale price history).
+// Product & stock detail screen, plus dedicated sub-pages for stock adjustment,
+// product edit, full stock movements, and full sale price history.
 
 import { api } from "./api.js";
 import { moneyWords } from "./money-hint.js";
@@ -34,10 +34,353 @@ export function renderProductList(view) {
   return renderStockList(view);
 }
 
+async function fetchProductOrError(view, idText) {
+  view.replaceChildren(h("div", { class: "empty" }, "در حال بارگذاری…"));
+  const res = await api("/api/products/" + Number(idText));
+  if (!res.ok) {
+    view.replaceChildren(
+      h("div", { class: "empty" }, errorText(res.error)),
+      h("a", { class: "btn btn-block", href: "#/stock" }, "بازگشت")
+    );
+    return null;
+  }
+  return res.product;
+}
+
+function renderMovementRow(m) {
+  const label = REASON_LABEL[m.reason] || m.reason;
+  const inv = m.invoice_id
+    ? h("a", { class: "link", href: "#/invoices/" + m.invoice_id },
+        " " + toFaDigits(m.invoice_fiscal_year + "-" + String(m.invoice_number).padStart(3, "0")))
+    : m.return_id
+      ? h("a", { class: "link", href: "#/returns/" + m.return_id }, " مرجوعی")
+      : null;
+  return h("div", { class: "move-row" },
+    h("div", null,
+      h("div", null, label, inv),
+      h("div", { class: "item-sub" }, toFaDigits(isoToJalali(m.movement_date)) + (m.note ? " · " + toFaDigits(m.note) : ""))),
+    h("div", { class: "move-qty" + (m.qty_milli < 0 ? " neg" : " pos") },
+      (m.qty_milli > 0 ? "+" : "") + formatQty(m.qty_milli))
+  );
+}
+
+function renderPriceHistoryRow(item) {
+  return h("div", { class: "history-row" },
+    h("div", null,
+      h("div", { class: "history-prices" },
+        formatMoney(item.old_price), " ← ", formatMoney(item.new_price),
+        item.batch_id ? h("span", { class: "badge", style: "margin-right:6px" }, "گروهی") : null
+      ),
+      item.note ? h("div", { class: "hint" }, toFaDigits(item.note)) : null
+    ),
+    h("div", { class: "item-sub" }, toFaDigits(isoToJalali(item.change_date)))
+  );
+}
+
 // ---------------------------------------------------------------------------
-// Unified Detail / Form (create new product OR view/edit product + stock)
+// Product Detail (#/products/:id)
 // ---------------------------------------------------------------------------
-export async function renderProductForm(view, idText, initialVariantId = null) {
+export async function renderProductDetail(view, idText, initialVariantId = null) {
+  const product = await fetchProductOrError(view, idText);
+  if (!product) return;
+
+  const allVariants = product.variants || [];
+  let selectedVariantId = (initialVariantId && allVariants.some((v) => v.id === Number(initialVariantId)))
+    ? Number(initialVariantId)
+    : (allVariants[0] ? allVariants[0].id : null);
+
+  const unit = toFaDigits(product.unit);
+  const stockQtyEl = h("div", { class: "stock-qty-big" }, "…");
+  const kv = (k, v) => h("div", { class: "kv" }, h("span", { class: "k" }, k), h("span", null, v));
+
+  const adjustLink = h("a", {
+    class: "btn btn-primary",
+    href: "#/products/" + product.id + "/adjust" + (selectedVariantId ? "?variant=" + selectedVariantId : ""),
+  }, "📦 تعدیل موجودی");
+  const editLink = h("a", {
+    class: "btn",
+    href: "#/products/" + product.id + "/edit",
+  }, "✏️ ویرایش کالا");
+
+  const variantSelect = allVariants.length > 1
+    ? h("select", {
+        value: String(selectedVariantId),
+        onchange: (e) => {
+          selectedVariantId = Number(e.target.value);
+          adjustLink.href = "#/products/" + product.id + "/adjust?variant=" + selectedVariantId;
+          loadStockForVariant(selectedVariantId);
+        },
+      }, ...allVariants.map((v) =>
+        h("option", { value: String(v.id) }, (v.name ? toFaDigits(v.name) : "پیش‌فرض") + (v.active ? "" : " (غیرفعال)"))
+      ))
+    : null;
+
+  let usdValueText = "";
+  if (product.kind === "finished") {
+    if (product.usd_price_cents) {
+      usdValueText = formatUsd(product.usd_price_cents);
+    } else if (product.usd && product.usd.estimated) {
+      usdValueText = formatUsd(product.usd.cents) + " (تخمینی)";
+    }
+  }
+  const named = namedVariants(product);
+
+  const infoCard = h("div", { class: "card" },
+    h("div", { class: "stock-big", style: "margin-bottom:12px" },
+      h("div", { class: "note" }, "موجودی فعلی"),
+      stockQtyEl
+    ),
+    variantSelect ? h("div", { style: "margin-bottom:10px" }, h("label", { style: "margin-top:0" }, "انتخاب تنوع"), variantSelect) : null,
+    kv("نوع کالا", KIND_LABEL[product.kind] || product.kind),
+    kv("واحد شمارش", unit),
+    product.kind === "finished"
+      ? kv("قیمت فروش", product.default_sale_price > 0 ? formatMoney(product.default_sale_price) : "تعیین نشده")
+      : kv("قیمت خرید", product.default_purchase_price > 0 ? formatMoney(product.default_purchase_price) : "تعیین نشده"),
+    usdValueText ? kv("قیمت دلاری", usdValueText) : null,
+    named.length > 0
+      ? kv("تنوع‌ها", named.map((v) => toFaDigits(v.name) + (v.active ? "" : " (غیرفعال)")).join("، "))
+      : null,
+    product.note ? kv("توضیحات", toFaDigits(product.note)) : null,
+    h("div", { class: "btn-row", style: "margin-top:12px" }, adjustLink, editLink)
+  );
+
+  const movementsBox = h("div", null, h("div", { class: "empty" }, "در حال بارگذاری…"));
+  const movementsSec = h("div", { class: "card" },
+    h("h2", { class: "section-title" }, "📜 گردش موجودی"),
+    movementsBox
+  );
+
+  async function loadStockForVariant(vId) {
+    if (!vId) {
+      stockQtyEl.textContent = "۰ " + unit;
+      movementsBox.replaceChildren(h("div", { class: "empty" }, "تنوع فعالی وجود ندارد."));
+      return;
+    }
+    const res = await api("/api/stock/" + vId);
+    if (!res.ok) {
+      stockQtyEl.textContent = "—";
+      movementsBox.replaceChildren(h("div", { class: "empty" }, errorText(res.error)));
+      return;
+    }
+    stockQtyEl.className = "stock-qty-big" + (res.qty_milli < 0 ? " neg" : "");
+    stockQtyEl.textContent = formatQty(res.qty_milli) + " " + unit;
+
+    const recent = res.movements.slice(0, 5);
+    if (recent.length === 0) {
+      movementsBox.replaceChildren(h("div", { class: "empty" }, "هنوز گردشی ثبت نشده است."));
+      return;
+    }
+    movementsBox.replaceChildren(
+      h("div", null, ...recent.map(renderMovementRow)),
+      res.movements.length > 5
+        ? h("a", {
+            class: "btn btn-small btn-block",
+            style: "margin-top:10px",
+            href: "#/products/" + product.id + "/movements?variant=" + vId,
+          }, "نمایش بیشتر (" + toFaDigits(res.movements.length) + ")")
+        : null
+    );
+  }
+
+  const parts = [
+    h("h1", { class: "page-title" },
+      toFaDigits(product.name), " ",
+      !product.active ? h("span", { class: "badge void" }, "بایگانی‌شده") : null),
+    infoCard,
+    movementsSec,
+  ];
+
+  if (product.kind === "finished" || (product.price_history && product.price_history.length > 0)) {
+    const history = product.price_history || [];
+    const recentHistory = history.slice(0, 5);
+    parts.push(
+      h("div", { class: "card" },
+        h("h2", { class: "section-title" }, "💰 تاریخچه قیمت فروش"),
+        recentHistory.length === 0
+          ? h("div", { class: "hint" }, "هنوز تغییری در قیمت فروش ثبت نشده است.")
+          : h("div", null, ...recentHistory.map(renderPriceHistoryRow)),
+        history.length > 5
+          ? h("a", {
+              class: "btn btn-small btn-block",
+              style: "margin-top:10px",
+              href: "#/products/" + product.id + "/price-history",
+            }, "نمایش بیشتر (" + toFaDigits(history.length) + ")")
+          : null
+      )
+    );
+  }
+
+  parts.push(h("a", { class: "btn btn-block", href: "#/stock" }, "بازگشت به لیست"));
+  view.replaceChildren(...parts);
+  loadStockForVariant(selectedVariantId);
+}
+
+// ---------------------------------------------------------------------------
+// Stock Adjustment Sub-page (#/products/:id/adjust)
+// ---------------------------------------------------------------------------
+export async function renderProductAdjust(view, idText, initialVariantId = null) {
+  const product = await fetchProductOrError(view, idText);
+  if (!product) return;
+
+  const allVariants = product.variants || [];
+  let selectedVariantId = (initialVariantId && allVariants.some((v) => v.id === Number(initialVariantId)))
+    ? Number(initialVariantId)
+    : (allVariants[0] ? allVariants[0].id : null);
+
+  const unit = toFaDigits(product.unit);
+  const stockQtyEl = h("div", { class: "stock-qty-big" }, "…");
+
+  const variantSelect = allVariants.length > 1
+    ? h("select", {
+        value: String(selectedVariantId),
+        onchange: (e) => {
+          selectedVariantId = Number(e.target.value);
+          refreshCurrentStock(selectedVariantId);
+        },
+      }, ...allVariants.map((v) =>
+        h("option", { value: String(v.id) }, (v.name ? toFaDigits(v.name) : "پیش‌فرض") + (v.active ? "" : " (غیرفعال)"))
+      ))
+    : null;
+
+  async function refreshCurrentStock(vId) {
+    if (!vId) { stockQtyEl.textContent = "۰ " + unit; return; }
+    const res = await api("/api/stock/" + vId);
+    if (!res.ok) { stockQtyEl.textContent = "—"; return; }
+    stockQtyEl.className = "stock-qty-big" + (res.qty_milli < 0 ? " neg" : "");
+    stockQtyEl.textContent = formatQty(res.qty_milli) + " " + unit;
+  }
+
+  const qtyInput = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "۰" });
+  const dateField = createDateField(todayIso());
+  const stockNoteInput = h("input", { type: "text", autocomplete: "off", placeholder: "مثلاً: موجودی اول دوره / شمارش انبار" });
+  const stockMsg = h("div", { class: "msg bad" });
+  const adjustBtn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "ثبت تعدیل");
+
+  const adjustForm = h("form", { class: "card", autocomplete: "off" },
+    variantSelect ? h("div", null, h("label", { style: "margin-top:0" }, "انتخاب تنوع"), variantSelect) : null,
+    h("p", { class: "note" },
+      "موجودی واقعی که الان در انبار دارید را بنویسید. برنامه خودش اختلاف را ثبت می‌کند."),
+    h("label", null, "موجودی واقعی (" + unit + ")"), qtyInput,
+    h("label", null, "تاریخ"), dateField.el,
+    h("label", null, "توضیحات (اختیاری)"), stockNoteInput,
+    adjustBtn,
+    stockMsg
+  );
+
+  adjustForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!selectedVariantId) return;
+    const qty = parseQty(qtyInput.value);
+    if (Number.isNaN(qty) || qtyInput.value.trim() === "") {
+      stockMsg.className = "msg bad";
+      stockMsg.textContent = "موجودی را به صورت عدد وارد کنید (مثلاً ۱۲ یا ۲٫۵).";
+      return;
+    }
+    const vObj = allVariants.find((v) => v.id === selectedVariantId);
+    const label = toFaDigits(product.name) + (vObj && vObj.name ? " — " + toFaDigits(vObj.name) : "");
+    if (!(await confirmModal("موجودی روی این مقدار تنظیم شود؟\n" + label + ": " + formatQty(qty) + " " + unit))) return;
+    adjustBtn.disabled = true;
+    stockMsg.className = "msg ok";
+    stockMsg.textContent = "لطفاً صبر کنید…";
+    const r = await api("/api/stock/" + selectedVariantId + "/adjust", "POST", {
+      newQtyMilli: qty, date: dateField.getIso(), note: stockNoteInput.value,
+    });
+    adjustBtn.disabled = false;
+    if (!r.ok) {
+      stockMsg.className = "msg bad";
+      stockMsg.textContent = errorText(r.error);
+      return;
+    }
+    toast("موجودی تعدیل شد");
+    location.hash = "#/products/" + product.id + (selectedVariantId ? "?variant=" + selectedVariantId : "");
+  });
+
+  view.replaceChildren(
+    h("h1", { class: "page-title" }, "تعدیل موجودی: " + toFaDigits(product.name)),
+    h("div", { class: "card stock-big" },
+      h("div", { class: "note" }, "موجودی فعلی"),
+      stockQtyEl
+    ),
+    adjustForm,
+    h("a", { class: "btn btn-block", href: "#/products/" + product.id }, "بازگشت")
+  );
+  refreshCurrentStock(selectedVariantId);
+}
+
+// ---------------------------------------------------------------------------
+// Full Stock Movements Sub-page (#/products/:id/movements)
+// ---------------------------------------------------------------------------
+export async function renderProductMovements(view, idText, initialVariantId = null) {
+  const product = await fetchProductOrError(view, idText);
+  if (!product) return;
+
+  const allVariants = product.variants || [];
+  let selectedVariantId = (initialVariantId && allVariants.some((v) => v.id === Number(initialVariantId)))
+    ? Number(initialVariantId)
+    : (allVariants[0] ? allVariants[0].id : null);
+
+  const movementsBox = h("div", null, h("div", { class: "empty" }, "در حال بارگذاری…"));
+  const variantSelect = allVariants.length > 1
+    ? h("select", {
+        value: String(selectedVariantId),
+        onchange: (e) => {
+          selectedVariantId = Number(e.target.value);
+          loadMovements(selectedVariantId);
+        },
+      }, ...allVariants.map((v) =>
+        h("option", { value: String(v.id) }, (v.name ? toFaDigits(v.name) : "پیش‌فرض") + (v.active ? "" : " (غیرفعال)"))
+      ))
+    : null;
+
+  async function loadMovements(vId) {
+    if (!vId) {
+      movementsBox.replaceChildren(h("div", { class: "empty" }, "تنوع فعالی وجود ندارد."));
+      return;
+    }
+    movementsBox.replaceChildren(h("div", { class: "empty" }, "در حال بارگذاری…"));
+    const res = await api("/api/stock/" + vId);
+    if (!res.ok) {
+      movementsBox.replaceChildren(h("div", { class: "empty" }, errorText(res.error)));
+      return;
+    }
+    const moveRows = res.movements.map(renderMovementRow);
+    movementsBox.replaceChildren(
+      moveRows.length ? h("div", null, ...moveRows) : h("div", { class: "empty" }, "هنوز گردشی ثبت نشده است.")
+    );
+  }
+
+  view.replaceChildren(
+    h("h1", { class: "page-title" }, "گردش موجودی: " + toFaDigits(product.name)),
+    variantSelect ? h("div", { class: "card" }, h("label", { style: "margin-top:0" }, "انتخاب تنوع"), variantSelect) : null,
+    h("div", { class: "card" }, movementsBox),
+    h("a", { class: "btn btn-block", href: "#/products/" + product.id }, "بازگشت")
+  );
+  loadMovements(selectedVariantId);
+}
+
+// ---------------------------------------------------------------------------
+// Full Sale Price History Sub-page (#/products/:id/price-history)
+// ---------------------------------------------------------------------------
+export async function renderProductPriceHistory(view, idText) {
+  const product = await fetchProductOrError(view, idText);
+  if (!product) return;
+
+  const history = product.price_history || [];
+  view.replaceChildren(
+    h("h1", { class: "page-title" }, "تاریخچه قیمت فروش: " + toFaDigits(product.name)),
+    h("div", { class: "card" },
+      history.length === 0
+        ? h("div", { class: "empty" }, "هنوز تغییری در قیمت فروش ثبت نشده است.")
+        : h("div", null, ...history.map(renderPriceHistoryRow))
+    ),
+    h("a", { class: "btn btn-block", href: "#/products/" + product.id }, "بازگشت")
+  );
+}
+
+// ---------------------------------------------------------------------------
+// New / Edit Product Form (#/products/new and #/products/:id/edit)
+// ---------------------------------------------------------------------------
+export async function renderProductForm(view, idText) {
   const isNew = idText === "new";
   let product = {
     name: "", kind: "finished", unit: getAppDefaults().default_unit || "عدد",
@@ -45,16 +388,8 @@ export async function renderProductForm(view, idText, initialVariantId = null) {
   };
 
   if (!isNew) {
-    view.replaceChildren(h("div", { class: "empty" }, "در حال بارگذاری…"));
-    const res = await api("/api/products/" + Number(idText));
-    if (!res.ok) {
-      view.replaceChildren(
-        h("div", { class: "empty" }, errorText(res.error)),
-        h("a", { class: "btn btn-block", href: "#/stock" }, "بازگشت")
-      );
-      return;
-    }
-    product = res.product;
+    product = await fetchProductOrError(view, idText);
+    if (!product) return;
   }
 
   // Variant rows (the hidden default variant with an empty name is not shown).
@@ -212,7 +547,7 @@ export async function renderProductForm(view, idText, initialVariantId = null) {
       return;
     }
     toast("ذخیره شد");
-    location.hash = "#/stock";
+    location.hash = isNew ? "#/stock" : "#/products/" + product.id;
   });
 
   if (isNew) {
@@ -223,131 +558,6 @@ export async function renderProductForm(view, idText, initialVariantId = null) {
     );
     return;
   }
-
-  // Existing product: combine Stock summary, Adjustment, Movements, Edit form, and Price History
-  const allVariants = product.variants || [];
-  let selectedVariantId = (initialVariantId && allVariants.some((v) => v.id === Number(initialVariantId)))
-    ? Number(initialVariantId)
-    : (allVariants[0] ? allVariants[0].id : null);
-
-  const unit = toFaDigits(product.unit);
-  const stockQtyEl = h("div", { class: "stock-qty-big" }, "…");
-  const stockSummaryCard = h("div", { class: "card stock-big" },
-    h("div", { class: "note" }, "موجودی فعلی" + (product.kind === "finished" && product.default_sale_price > 0
-      ? " · قیمت فروش: " + formatMoney(product.default_sale_price)
-      : product.kind === "raw" && product.default_purchase_price > 0
-        ? " · قیمت خرید: " + formatMoney(product.default_purchase_price)
-        : "")),
-    stockQtyEl
-  );
-
-  const variantSelect = allVariants.length > 1
-    ? h("select", {
-        value: String(selectedVariantId),
-        onchange: (e) => {
-          selectedVariantId = Number(e.target.value);
-          loadStockForVariant(selectedVariantId);
-        },
-      }, ...allVariants.map((v) =>
-        h("option", { value: String(v.id) }, (v.name ? toFaDigits(v.name) : "پیش‌فرض") + (v.active ? "" : " (غیرفعال)"))
-      ))
-    : null;
-
-  const qtyInput = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "۰" });
-  const dateField = createDateField(todayIso());
-  const stockNoteInput = h("input", { type: "text", autocomplete: "off", placeholder: "مثلاً: موجودی اول دوره / شمارش انبار" });
-  const stockMsg = h("div", { class: "msg bad" });
-  const adjustBtn = h("button", { type: "submit", class: "btn btn-primary btn-block" }, "ثبت تعدیل");
-
-  const adjustForm = h("form", { autocomplete: "off" },
-    variantSelect ? h("div", null, h("label", null, "انتخاب تنوع"), variantSelect) : null,
-    h("p", { class: "note" },
-      "موجودی واقعی که الان در انبار دارید را بنویسید. برنامه خودش اختلاف را ثبت می‌کند."),
-    h("label", null, "موجودی واقعی (" + unit + ")"), qtyInput,
-    h("label", null, "تاریخ"), dateField.el,
-    h("label", null, "توضیحات (اختیاری)"), stockNoteInput,
-    adjustBtn,
-    stockMsg
-  );
-
-  adjustForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (!selectedVariantId) return;
-    const qty = parseQty(qtyInput.value);
-    if (Number.isNaN(qty) || qtyInput.value.trim() === "") {
-      stockMsg.className = "msg bad";
-      stockMsg.textContent = "موجودی را به صورت عدد وارد کنید (مثلاً ۱۲ یا ۲٫۵).";
-      return;
-    }
-    const vObj = allVariants.find((v) => v.id === selectedVariantId);
-    const label = toFaDigits(product.name) + (vObj && vObj.name ? " — " + toFaDigits(vObj.name) : "");
-    if (!(await confirmModal("موجودی روی این مقدار تنظیم شود؟\n" + label + ": " + formatQty(qty) + " " + unit))) return;
-    adjustBtn.disabled = true;
-    stockMsg.className = "msg ok";
-    stockMsg.textContent = "لطفاً صبر کنید…";
-    const r = await api("/api/stock/" + selectedVariantId + "/adjust", "POST", {
-      newQtyMilli: qty, date: dateField.getIso(), note: stockNoteInput.value,
-    });
-    adjustBtn.disabled = false;
-    if (!r.ok) {
-      stockMsg.className = "msg bad";
-      stockMsg.textContent = errorText(r.error);
-      return;
-    }
-    toast("موجودی تعدیل شد");
-    qtyInput.value = "";
-    stockNoteInput.value = "";
-    stockMsg.textContent = "";
-    loadStockForVariant(selectedVariantId);
-  });
-
-  const movementsBox = h("div", null, h("div", { class: "empty" }, "در حال بارگذاری…"));
-
-  async function loadStockForVariant(vId) {
-    if (!vId) {
-      stockQtyEl.textContent = "۰ " + unit;
-      movementsBox.replaceChildren(h("div", { class: "empty" }, "تنوع فعالی وجود ندارد."));
-      return;
-    }
-    const res = await api("/api/stock/" + vId);
-    if (!res.ok) {
-      stockQtyEl.textContent = "—";
-      movementsBox.replaceChildren(h("div", { class: "empty" }, errorText(res.error)));
-      return;
-    }
-    stockQtyEl.className = "stock-qty-big" + (res.qty_milli < 0 ? " neg" : "");
-    stockQtyEl.textContent = formatQty(res.qty_milli) + " " + unit;
-
-    const moveRows = res.movements.map((m) => {
-      const label = REASON_LABEL[m.reason] || m.reason;
-      const inv = m.invoice_id
-        ? h("a", { class: "link", href: "#/invoices/" + m.invoice_id },
-            " " + toFaDigits(m.invoice_fiscal_year + "-" + String(m.invoice_number).padStart(3, "0")))
-        : m.return_id
-          ? h("a", { class: "link", href: "#/returns/" + m.return_id }, " مرجوعی")
-          : null;
-      return h("div", { class: "move-row" },
-        h("div", null,
-          h("div", null, label, inv),
-          h("div", { class: "item-sub" }, toFaDigits(isoToJalali(m.movement_date)) + (m.note ? " · " + toFaDigits(m.note) : ""))),
-        h("div", { class: "move-qty" + (m.qty_milli < 0 ? " neg" : " pos") },
-          (m.qty_milli > 0 ? "+" : "") + formatQty(m.qty_milli))
-      );
-    });
-    movementsBox.replaceChildren(
-      moveRows.length ? h("div", null, ...moveRows) : h("div", { class: "empty" }, "هنوز گردشی ثبت نشده است.")
-    );
-  }
-
-  const stockSec = h("details", { class: "card settings-sec", open: "" },
-    h("summary", null, "📦 تعدیل موجودی انبار"),
-    h("div", { class: "settings-sec-body" }, adjustForm)
-  );
-
-  const movementsSec = h("details", { class: "card settings-sec" },
-    h("summary", null, "📜 گردش موجودی (۱۰۰ مورد آخر)"),
-    h("div", { class: "settings-sec-body" }, movementsBox)
-  );
 
   const archiveButton = h("button", {
     type: "button",
@@ -368,51 +578,14 @@ export async function renderProductForm(view, idText, initialVariantId = null) {
     },
   }, product.active ? "بایگانی کالا" : "بازگردانی کالا");
 
-  const editSec = h("details", { class: "card settings-sec" },
-    h("summary", null, "✏️ مشخصات و ویرایش کالا"),
-    h("div", { class: "settings-sec-body" },
+  view.replaceChildren(
+    h("h1", { class: "page-title" }, "ویرایش کالا: " + toFaDigits(product.name)),
+    h("div", { class: "card" },
       form,
       archiveButton,
       h("p", { class: "note" },
         "کالا هرگز پاک نمی‌شود تا فاکتورها و موجودی قدیمی سالم بمانند. کالای بایگانی‌شده در فاکتور جدید نشان داده نمی‌شود.")
-    )
+    ),
+    h("a", { class: "btn btn-block", href: "#/products/" + product.id }, "انصراف")
   );
-
-  const parts = [
-    h("h1", { class: "page-title" }, toFaDigits(product.name)),
-    stockSummaryCard,
-    stockSec,
-    movementsSec,
-    editSec,
-  ];
-
-  if (product.kind === "finished" || (product.price_history && product.price_history.length > 0)) {
-    const history = product.price_history || [];
-    parts.push(
-      h("details", { class: "card settings-sec" },
-        h("summary", null, "💰 تاریخچه قیمت فروش"),
-        h("div", { class: "settings-sec-body" },
-          history.length === 0
-            ? h("div", { class: "hint" }, "هنوز تغییری در قیمت فروش ثبت نشده است.")
-            : h("div", null, ...history.map((item) =>
-                h("div", { class: "history-row" },
-                  h("div", null,
-                    h("div", { class: "history-prices" },
-                      formatMoney(item.old_price), " ← ", formatMoney(item.new_price),
-                      item.batch_id ? h("span", { class: "badge", style: "margin-right:6px" }, "گروهی") : null
-                    ),
-                    item.note ? h("div", { class: "hint" }, toFaDigits(item.note)) : null
-                  ),
-                  h("div", { class: "item-sub" }, toFaDigits(isoToJalali(item.change_date)))
-                )
-              ))
-        )
-      )
-    );
-  }
-
-  parts.push(h("a", { class: "btn btn-block", href: "#/stock" }, "بازگشت به لیست"));
-
-  view.replaceChildren(...parts);
-  loadStockForVariant(selectedVariantId);
 }

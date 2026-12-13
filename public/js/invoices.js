@@ -387,15 +387,24 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
 
   // Lines
   const lines = editing
-    ? old.items.map((it) => ({
-        variantId: it.variant_id,
-        qtyText: it.qty_milli ? formatQty(it.qty_milli) : "",
-        priceText: formatAmount(it.unit_price),
-        note: it.note ? toFaDigits(it.note) : "",
-        showNote: !!(it.note && it.note.trim()),
-        showMarkup: false,
-      }))
-    : [{ variantId: null, qtyText: "", priceText: "", note: "", showNote: false, showMarkup: false }];
+    ? old.items.map((it) => {
+        const hasPct = it.discount_percent_milli !== null && it.discount_percent_milli !== undefined && it.discount_percent_milli > 0;
+        const hasDisc = (it.discount || 0) > 0 || hasPct;
+        return {
+          variantId: it.variant_id,
+          qtyText: it.qty_milli ? formatQty(it.qty_milli) : "",
+          priceText: formatAmount(it.unit_price),
+          discountMode: hasPct ? "percent" : "amount",
+          discountText: hasPct
+            ? formatQty(it.discount_percent_milli).replace("٫", "/")
+            : (it.discount > 0 ? formatAmount(it.discount) : ""),
+          showDiscount: hasDisc,
+          note: it.note ? toFaDigits(it.note) : "",
+          showNote: !!(it.note && it.note.trim()),
+          showMarkup: false,
+        };
+      })
+    : [{ variantId: null, qtyText: "", priceText: "", discountMode: "amount", discountText: "", showDiscount: false, note: "", showNote: false, showMarkup: false }];
   const linesBox = h("div");
   const totalsBox = h("div", { class: "totals" });
   const stickyTotalVal = h("span", null, "۰");
@@ -464,15 +473,37 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
   function compute() {
     let subtotal = 0;
     let ok = true;
+    const lineDiscounts = [];
     const lineTotals = lines.map((l) => {
       const qty = parseQty(l.qtyText);
       const price = parseMoneyInput(l.priceText);
       if (Number.isNaN(qty) || Number.isNaN(price) || qty <= 0) {
         ok = false;
+        lineDiscounts.push(0);
         return null;
       }
-      const total = Math.round((qty * price) / 1000);
+      const gross = Math.round((qty * price) / 1000);
+      let itemDisc = 0;
+      if (cfg.percentDiscount) {
+        if (l.discountMode === "percent") {
+          const pm = parseQty(l.discountText);
+          if (Number.isNaN(pm) || pm > 100000) {
+            ok = false;
+          } else {
+            itemDisc = Number((BigInt(gross) * BigInt(pm) + 50000n) / 100000n);
+          }
+        } else {
+          const d = parseMoneyInput(l.discountText);
+          if (Number.isNaN(d) || d > gross) {
+            ok = false;
+          } else {
+            itemDisc = d;
+          }
+        }
+      }
+      const total = gross - itemDisc;
       subtotal += total;
+      lineDiscounts.push(itemDisc);
       return total;
     });
     let discount = 0;
@@ -489,7 +520,7 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
     if (Number.isNaN(vatPercent) || vatPercent > 100) { ok = false; vatPercent = 0; }
     const taxable = subtotal - discount;
     const vat = Math.round((taxable * vatPercent) / 100);
-    return { ok, lineTotals, subtotal, discount, percentMilli, vatPercent, vat, total: taxable + vat };
+    return { ok, lineTotals, lineDiscounts, subtotal, discount, percentMilli, vatPercent, vat, total: taxable + vat };
   }
 
   // Sales only: how much of each variant is requested in all lines together.
@@ -511,8 +542,13 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
     const stockEls = linesBox.querySelectorAll(".stock-note");
     lines.forEach((l, i) => {
       if (totalEls[i]) {
-        totalEls[i].textContent =
-          c.lineTotals[i] === null ? "جمع ردیف: —" : "جمع ردیف: " + formatMoney(c.lineTotals[i]);
+        if (c.lineTotals[i] === null) {
+          totalEls[i].textContent = "جمع ردیف: —";
+        } else {
+          const disc = c.lineDiscounts[i] || 0;
+          totalEls[i].textContent =
+            "جمع ردیف: " + formatMoney(c.lineTotals[i]) + (disc > 0 ? " (تخفیف: " + formatMoney(disc) + ")" : "");
+        }
       }
       if (cfg.showStock && stockEls[i]) {
         const ch = l.variantId ? choiceById(l.variantId) : null;
@@ -625,6 +661,65 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
           },
         }, "+");
 
+        // Per-item discount toggle & input (sale invoices only)
+        let itemDiscountBox = null;
+        let itemDiscountBtn = null;
+        if (cfg.percentDiscount) {
+          const itemDiscountInput = h("input", {
+            type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "۰",
+            value: l.discountText || "",
+            oninput: (e) => { l.discountText = e.target.value; updateTotals(); },
+          });
+          const itemDiscountWords = moneyWords(itemDiscountInput, () => l.discountMode === "amount");
+          itemDiscountInput.addEventListener("blur", () => {
+            if (l.discountMode === "amount") {
+              const n = parseMoneyInput(itemDiscountInput.value);
+              if (!Number.isNaN(n)) {
+                l.discountText = n > 0 ? formatAmount(n) : "";
+                itemDiscountInput.value = l.discountText;
+                itemDiscountWords.refresh();
+              }
+            }
+            updateTotals();
+          });
+          const itemDiscLabel = h("label", null, l.discountMode === "percent" ? "تخفیف ردیف (درصد)" : "تخفیف ردیف (" + currencyLabel() + ")");
+          const itemModeChips = [];
+          for (const [mKey, mLabel] of [["amount", "مبلغ ثابت"], ["percent", "درصد"]]) {
+            const chip = h("button", {
+              type: "button",
+              class: "chip" + (l.discountMode === mKey ? " active" : ""),
+              onclick: () => {
+                if (l.discountMode === mKey) return;
+                l.discountMode = mKey;
+                l.discountText = "";
+                itemDiscountInput.value = "";
+                itemDiscountWords.refresh();
+                itemModeChips.forEach((c) => c.el.classList.toggle("active", c.mode === l.discountMode));
+                itemDiscLabel.textContent = l.discountMode === "percent" ? "تخفیف ردیف (درصد)" : "تخفیف ردیف (" + currencyLabel() + ")";
+                updateTotals();
+              },
+            }, mLabel);
+            itemModeChips.push({ mode: mKey, el: chip });
+          }
+          itemDiscountBox = h("div", { class: "line-note-box", hidden: !l.showDiscount },
+            h("div", { class: "seg", style: "margin-bottom:6px" }, itemModeChips.map((c) => c.el)),
+            itemDiscLabel,
+            itemDiscountInput,
+            itemDiscountWords
+          );
+          const hasDiscVal = () => !!(l.discountText && l.discountText.trim() && l.discountText.trim() !== "0" && l.discountText.trim() !== "۰");
+          itemDiscountBtn = h("button", {
+            type: "button",
+            class: "btn btn-small",
+            onclick: () => {
+              l.showDiscount = !l.showDiscount;
+              itemDiscountBox.hidden = !l.showDiscount;
+              itemDiscountBtn.textContent = l.showDiscount ? "بستن تخفیف" : (hasDiscVal() ? "تخفیف (دارد)" : "+ تخفیف");
+              if (l.showDiscount) itemDiscountInput.focus();
+            },
+          }, l.showDiscount ? "بستن تخفیف" : (hasDiscVal() ? "تخفیف (دارد)" : "+ تخفیف"));
+        }
+
         // Per-item note toggle & input
         const itemNoteInput = h("input", {
           type: "text", autocomplete: "off", placeholder: "توضیحات این ردیف (اختیاری)…",
@@ -652,10 +747,12 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
               h("div", { class: "price-input-wrap" }, priceInput, markupBtn),
               markupBox,
               priceWords)),
+          itemDiscountBox,
           itemNoteBox,
           h("div", { class: "line-total" }, ""),
           cfg.showStock ? h("div", { class: "stock-note" }, "") : null,
           h("div", { class: "line-actions" },
+            itemDiscountBtn,
             itemNoteBtn,
             lines.length > 1
               ? h("button", {
@@ -792,7 +889,7 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
           emptyLine.variantId = opt.variantId;
           emptyLine.priceText = opt.price > 0 ? formatAmount(opt.price) : "";
         } else {
-          lines.push({ variantId: opt.variantId, qtyText: "", priceText: opt.price > 0 ? formatAmount(opt.price) : "", note: "", showNote: false, showMarkup: false });
+          lines.push({ variantId: opt.variantId, qtyText: "", priceText: opt.price > 0 ? formatAmount(opt.price) : "", discountMode: "amount", discountText: "", showDiscount: false, note: "", showNote: false, showMarkup: false });
         }
         drawLines();
       }
@@ -821,7 +918,7 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
       h("button", {
         type: "button", class: "btn btn-small",
         onclick: () => {
-          lines.push({ variantId: null, qtyText: "", priceText: "", note: "", showNote: false, showMarkup: false });
+          lines.push({ variantId: null, qtyText: "", priceText: "", discountMode: "amount", discountText: "", showDiscount: false, note: "", showNote: false, showMarkup: false });
           drawLines();
         },
       }, "+ افزودن ردیف"),
@@ -879,12 +976,27 @@ export async function renderInvoiceForm(view, type, editId, prePartyId = null) {
       note: noteInput.value,
       privateNote: privateNoteInput.value,
       showBalance: showBalanceBox.checked,
-      items: lines.map((l) => ({
-        variantId: l.variantId,
-        qtyMilli: parseQty(l.qtyText),
-        unitPrice: parseMoneyInput(l.priceText),
-        note: l.note || "",
-      })),
+      items: lines.map((l) => {
+        let discount = 0;
+        let discountPercentMilli = null;
+        if (cfg.percentDiscount) {
+          if (l.discountMode === "percent") {
+            const pm = parseQty(l.discountText);
+            if (!Number.isNaN(pm) && pm > 0) discountPercentMilli = pm;
+          } else {
+            const d = parseMoneyInput(l.discountText);
+            if (!Number.isNaN(d) && d > 0) discount = d;
+          }
+        }
+        return {
+          variantId: l.variantId,
+          qtyMilli: parseQty(l.qtyText),
+          unitPrice: parseMoneyInput(l.priceText),
+          discount,
+          discountPercentMilli,
+          note: l.note || "",
+        };
+      }),
     };
     saveButton.disabled = true;
     msg.className = "msg ok";
@@ -937,17 +1049,24 @@ export async function renderInvoiceDetail(view, id) {
   if (!(inv.type === "sale" && inv.show_balance && inv.party_id && !isVoid)) delete inv.balance_info;
   const kv = (k, v) => h("div", { class: "kv" }, h("span", { class: "k" }, k), h("span", null, v));
 
-  const rows = inv.items.map((it, i) =>
-    h("tr", null,
+  const hasRowDiscount = inv.items.some((it) => (it.discount || 0) > 0 || (it.discount_percent_milli !== null && it.discount_percent_milli !== undefined && it.discount_percent_milli > 0));
+  const rows = inv.items.map((it, i) => {
+    const rowDisc = (it.discount || 0) > 0
+      ? (it.discount_percent_milli !== null && it.discount_percent_milli !== undefined && it.discount_percent_milli > 0
+          ? formatPercent(it.discount_percent_milli) + " (" + formatAmount(it.discount) + ")"
+          : formatAmount(it.discount))
+      : "—";
+    return h("tr", null,
       h("td", null, toFaDigits(String(i + 1))),
       h("td", null,
         toFaDigits(it.product_name) + (it.variant_name ? " — " + toFaDigits(it.variant_name) : ""),
         it.note ? h("div", { class: "hint", style: "margin-top:2px" }, toFaDigits(it.note)) : null),
       h("td", null, formatQty(it.qty_milli) + " " + toFaDigits(it.unit)),
       h("td", null, formatAmount(it.unit_price)),
+      hasRowDiscount ? h("td", null, rowDisc) : null,
       h("td", null, formatAmount(it.line_total))
-    )
-  );
+    );
+  });
 
   const totalRow = (label, value, cls) =>
     h("div", { class: "tline" + (cls ? " " + cls : "") }, h("span", null, label), h("span", null, value));
@@ -970,7 +1089,9 @@ export async function renderInvoiceDetail(view, id) {
           h("thead", null, h("tr", null,
             h("th", null, "ردیف"),
             h("th", null, "کالا"), h("th", null, "مقدار"),
-            h("th", null, "قیمت واحد (" + currencyLabel() + ")"), h("th", null, "جمع (" + currencyLabel() + ")"))),
+            h("th", null, "قیمت واحد (" + currencyLabel() + ")"),
+            hasRowDiscount ? h("th", null, "تخفیف (" + currencyLabel() + ")") : null,
+            h("th", null, "جمع (" + currencyLabel() + ")"))),
           h("tbody", null, rows))),
       h("div", { class: "totals" },
         (inv.discount > 0 || inv.vat_percent > 0) ? totalRow("جمع ردیف‌ها", formatMoney(inv.subtotal)) : null,

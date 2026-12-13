@@ -100,6 +100,7 @@ function showLeaveConfirm(onConfirm) {
 
 function parentHash(hash) {
   let m;
+  if ((m = hash.match(/^#\/products\/(\d+)\/(?:adjust|edit|movements|price-history)(?:\?.*)?$/))) return "#/products/" + m[1];
   if (hash.startsWith("#/products/")) return "#/products";
   if (hash.startsWith("#/parties/")) return "#/parties";
   if (hash.startsWith("#/invoices/new/purchase")) return "#/invoices/purchase";
@@ -115,6 +116,7 @@ function parentHash(hash) {
   if ((m = hash.match(/^#\/employees\/(\d+)\/edit$/))) return "#/employees/" + m[1];
   if (hash.startsWith("#/employees/") || hash.startsWith("#/payroll/")) return "#/employees";
   if (hash.startsWith("#/reports/")) return "#/reports";
+  if (hash.startsWith("#/settings/")) return "#/settings";
   if (["#/expenses", "#/employees", "#/reports", "#/usd", "#/backup", "#/settings", "#/data-manage", "#/fiscal-close"].includes(hash)) return "#/more";
   return "#/";
 }
@@ -132,9 +134,10 @@ let isBackNav = false;
 function isFormRoute(hash) {
   const clean = (hash || "").split("?")[0];
   return (
-    /\/(new|edit|increase|bulk-price|work|pay)$/.test(clean) ||
+    /\/(new|edit|adjust|increase|bulk-price|work|pay)$/.test(clean) ||
     /\/new\//.test(clean) ||
-    /^#\/(products|parties)\/\d+$/.test(clean) ||
+    /^#\/parties\/\d+$/.test(clean) ||
+    /^#\/settings\/(workshop|defaults|security)$/.test(clean) ||
     /^#\/payroll\/\d+\/\d+\/\d+$/.test(clean)
   );
 }
@@ -211,6 +214,10 @@ function getBreadcrumbs(hash) {
   if (hash === "#/products") return [{ label: "کالا و انبار", href: "#/stock" }, { label: "کالاها" }];
   if (hash === "#/products/bulk-price") return [{ label: "کالا و انبار", href: "#/stock" }, { label: "تغییر قیمت گروهی" }];
   if (hash === "#/products/new") return [{ label: "کالا و انبار", href: "#/stock" }, { label: "کالای جدید" }];
+  if ((m = hash.match(/^#\/products\/(\d+)\/adjust(?:\?.*)?$/))) return [{ label: "کالا و انبار", href: "#/stock" }, { label: "جزئیات کالا", href: "#/products/" + m[1] }, { label: "تعدیل موجودی" }];
+  if ((m = hash.match(/^#\/products\/(\d+)\/edit$/))) return [{ label: "کالا و انبار", href: "#/stock" }, { label: "جزئیات کالا", href: "#/products/" + m[1] }, { label: "ویرایش کالا" }];
+  if ((m = hash.match(/^#\/products\/(\d+)\/movements(?:\?.*)?$/))) return [{ label: "کالا و انبار", href: "#/stock" }, { label: "جزئیات کالا", href: "#/products/" + m[1] }, { label: "گردش موجودی" }];
+  if ((m = hash.match(/^#\/products\/(\d+)\/price-history$/))) return [{ label: "کالا و انبار", href: "#/stock" }, { label: "جزئیات کالا", href: "#/products/" + m[1] }, { label: "تاریخچه قیمت" }];
   if (/^#\/products\/\d+/.test(hash)) return [{ label: "کالا و انبار", href: "#/stock" }, { label: "جزئیات کالا" }];
   if (hash.startsWith("#/stock?")) return [{ label: "کالا و انبار" }];
   if (hash === "#/stock") return [{ label: "کالا و انبار" }];
@@ -261,6 +268,18 @@ function getBreadcrumbs(hash) {
   if (hash === "#/usd") return [{ label: "بیشتر", href: "#/more" }, { label: "نرخ دلار" }];
   if (hash === "#/backup") return [{ label: "بیشتر", href: "#/more" }, { label: "پشتیبان‌گیری" }];
   if (hash === "#/settings") return [{ label: "بیشتر", href: "#/more" }, { label: "تنظیمات" }];
+  if ((m = hash.match(/^#\/settings\/(workshop|defaults|telegram|offline|security|account|reset)$/))) {
+    const names = {
+      workshop: "مشخصات کارگاه و فاکتور",
+      defaults: "پیش‌فرض‌ها و ظاهر",
+      telegram: "ربات تلگرام",
+      offline: "قطع اینترنت",
+      security: "امنیت و رمز عبور",
+      account: "پشتیبان‌گیری و حساب",
+      reset: "ریست اطلاعات",
+    };
+    return [{ label: "بیشتر", href: "#/more" }, { label: "تنظیمات", href: "#/settings" }, { label: names[m[1]] || m[1] }];
+  }
   if (hash === "#/data-manage") return [{ label: "بیشتر", href: "#/more" }, { label: "مدیریت اطلاعات" }];
   if (hash === "#/fiscal-close") return [{ label: "بیشتر", href: "#/more" }, { label: "بستن سال مالی و آرشیو" }];
   return [];
@@ -506,11 +525,30 @@ function route() {
   } else if (hash === "#/products/bulk-price") {
     setActiveTab("stock");
     loadAndRun(seq, "./bulk-price.js", (mod) => mod.renderBulkPrice(view));
-  } else if ((m = hash.match(/^#\/products\/(new|\d+)(?:\?(.*))?$/))) {
+  } else if (hash === "#/products/new") {
+    setActiveTab("stock");
+    loadAndRun(seq, "./products.js", (mod) => mod.renderProductForm(view, "new"));
+  } else if ((m = hash.match(/^#\/products\/(\d+)\/adjust(?:\?(.*))?$/))) {
     setActiveTab("stock");
     const idArg = m[1];
     const variantId = Number(new URLSearchParams(m[2] || "").get("variant")) || null;
-    loadAndRun(seq, "./products.js", (mod) => mod.renderProductForm(view, idArg, variantId));
+    loadAndRun(seq, "./products.js", (mod) => mod.renderProductAdjust(view, idArg, variantId));
+  } else if ((m = hash.match(/^#\/products\/(\d+)\/edit$/))) {
+    setActiveTab("stock");
+    loadAndRun(seq, "./products.js", (mod) => mod.renderProductForm(view, m[1]));
+  } else if ((m = hash.match(/^#\/products\/(\d+)\/movements(?:\?(.*))?$/))) {
+    setActiveTab("stock");
+    const idArg = m[1];
+    const variantId = Number(new URLSearchParams(m[2] || "").get("variant")) || null;
+    loadAndRun(seq, "./products.js", (mod) => mod.renderProductMovements(view, idArg, variantId));
+  } else if ((m = hash.match(/^#\/products\/(\d+)\/price-history$/))) {
+    setActiveTab("stock");
+    loadAndRun(seq, "./products.js", (mod) => mod.renderProductPriceHistory(view, m[1]));
+  } else if ((m = hash.match(/^#\/products\/(\d+)(?:\?(.*))?$/))) {
+    setActiveTab("stock");
+    const idArg = m[1];
+    const variantId = Number(new URLSearchParams(m[2] || "").get("variant")) || null;
+    loadAndRun(seq, "./products.js", (mod) => mod.renderProductDetail(view, idArg, variantId));
   } else if (hash === "#/parties") {
     setActiveTab("parties");
     loadAndRun(seq, "./parties.js", (mod) => mod.renderPartyList(view));
@@ -664,9 +702,10 @@ function route() {
   } else if (hash === "#/backup") {
     setActiveTab("more");
     loadAndRun(seq, "./backup.js", (mod) => mod.renderBackup(view));
-  } else if (hash === "#/settings") {
+  } else if ((m = hash.match(/^#\/settings(?:\/([a-z-]+))?$/))) {
     setActiveTab("more");
-    loadAndRun(seq, "./settings.js", (mod) => mod.renderSettings(view));
+    const sec = m[1] || "";
+    loadAndRun(seq, "./settings.js", (mod) => mod.renderSettings(view, sec));
   } else if (hash === "#/data-manage") {
     setActiveTab("more");
     loadAndRun(seq, "./data-manage.js", (mod) => mod.renderDataManage(view));

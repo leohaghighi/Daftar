@@ -374,10 +374,10 @@ export async function createInvoice(db, header, items, stockSign) {
     statements.push(
       db
         .prepare(
-          "INSERT INTO invoice_items (invoice_id, variant_id, product_name, variant_name, unit, qty_milli, unit_price, line_total, note) " +
-            "SELECT id, ?, ?, ?, ?, ?, ?, ?, ? FROM invoices WHERE type = ? AND fiscal_year = ? AND number = ?"
+          "INSERT INTO invoice_items (invoice_id, variant_id, product_name, variant_name, unit, qty_milli, unit_price, discount, discount_percent_milli, line_total, note) " +
+            "SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM invoices WHERE type = ? AND fiscal_year = ? AND number = ?"
         )
-        .bind(it.variantId, it.productName, it.variantName, it.unit, it.qtyMilli, it.unitPrice, it.lineTotal, it.note || "", ...key)
+        .bind(it.variantId, it.productName, it.variantName, it.unit, it.qtyMilli, it.unitPrice, it.discount || 0, it.discountPercentMilli ?? null, it.lineTotal, it.note || "", ...key)
     );
     statements.push(
       db
@@ -415,7 +415,7 @@ export async function getInvoice(db, id) {
 export async function getInvoiceItems(db, invoiceId) {
   const res = await db
     .prepare(
-      "SELECT id, variant_id, product_name, variant_name, unit, qty_milli, unit_price, line_total, note " +
+      "SELECT id, variant_id, product_name, variant_name, unit, qty_milli, unit_price, discount, discount_percent_milli, line_total, note " +
         "FROM invoice_items WHERE invoice_id = ? ORDER BY id"
     )
     .bind(invoiceId)
@@ -518,10 +518,10 @@ export async function updateInvoice(db, invoiceId, header, items, stockDeltas, m
     statements.push(
       db
         .prepare(
-          "INSERT INTO invoice_items (invoice_id, variant_id, product_name, variant_name, unit, qty_milli, unit_price, line_total, note) " +
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+          "INSERT INTO invoice_items (invoice_id, variant_id, product_name, variant_name, unit, qty_milli, unit_price, discount, discount_percent_milli, line_total, note) " +
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         )
-        .bind(invoiceId, it.variantId, it.productName, it.variantName, it.unit, it.qtyMilli, it.unitPrice, it.lineTotal, it.note || "")
+        .bind(invoiceId, it.variantId, it.productName, it.variantName, it.unit, it.qtyMilli, it.unitPrice, it.discount || 0, it.discountPercentMilli ?? null, it.lineTotal, it.note || "")
     );
   }
   for (const d of stockDeltas) {
@@ -1543,7 +1543,8 @@ export const BACKUP_TABLES = [
     ["note", "s"], ["private_note", "s"], ["status", "s"], ["voided_at", "n"], ["created_at", "i"], ["discount_percent_milli", "n"],
     ["edited_at", "n"], ["show_balance", "i"], ["shipped", "i"]], order: "id" },
   { name: "invoice_items", cols: [["id", "i"], ["invoice_id", "i"], ["variant_id", "i"], ["product_name", "s"],
-    ["variant_name", "s"], ["unit", "s"], ["qty_milli", "i"], ["unit_price", "i"], ["line_total", "i"], ["note", "s"]], order: "id" },
+    ["variant_name", "s"], ["unit", "s"], ["qty_milli", "i"], ["unit_price", "i"], ["discount", "i"], ["discount_percent_milli", "n"],
+    ["line_total", "i"], ["note", "s"]], order: "id" },
   { name: "returns", cols: [["id", "i"], ["fiscal_year", "i"], ["number", "i"], ["party_id", "i"],
     ["return_date", "s"], ["total", "i"], ["note", "s"], ["private_note", "s"], ["status", "s"], ["voided_at", "n"], ["created_at", "i"]], order: "id" },
   { name: "return_items", cols: [["id", "i"], ["return_id", "i"], ["variant_id", "i"], ["product_name", "s"],

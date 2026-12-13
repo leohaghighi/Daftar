@@ -98,9 +98,26 @@ function parseBody(body) {
     }
     const price = parseMoney(it.unitPrice);
     if (price === null || price > MAX_UNIT_PRICE) return { error: "invalid_price" };
+    const itemDiscount = parseMoney(it.discount ?? 0);
+    if (itemDiscount === null || itemDiscount > MAX_AMOUNT) return { error: "invalid_discount" };
+    if (itemDiscount > 0 && body.type !== "sale") return { error: "invalid_discount" };
+    let itemDiscountPercentMilli = null;
+    if (it.discountPercentMilli !== undefined && it.discountPercentMilli !== null) {
+      if (body.type !== "sale") return { error: "invalid_discount" };
+      const pm = it.discountPercentMilli;
+      if (!Number.isInteger(pm) || pm < 0 || pm > 100000) return { error: "invalid_discount" };
+      itemDiscountPercentMilli = pm;
+    }
     const itemNote = normalizeText(it.note || "");
     if (itemNote.length > 200) return { error: "invalid_note" };
-    items.push({ variantId: it.variantId, qtyMilli: it.qtyMilli, unitPrice: price, note: itemNote });
+    items.push({
+      variantId: it.variantId,
+      qtyMilli: it.qtyMilli,
+      unitPrice: price,
+      discount: itemDiscount,
+      discountPercentMilli: itemDiscountPercentMilli,
+      note: itemNote,
+    });
   }
 
   const discount = parseMoney(body.discount);
@@ -159,8 +176,12 @@ async function buildInvoice(env, p, existing) {
     const wasOnInvoice = existing && existing.variantIds.has(it.variantId);
     if (!wasOnInvoice && (!r.variant_active || !r.product_active)) return { error: "invalid_item" };
     if (r.kind !== KIND_FOR_TYPE[p.type]) return { error: "wrong_item_kind" };
-    const lineTotal = lineTotalOf(it.qtyMilli, it.unitPrice);
-    if (lineTotal > MAX_AMOUNT) return { error: "amount_too_large" };
+    const gross = lineTotalOf(it.qtyMilli, it.unitPrice);
+    if (gross > MAX_AMOUNT) return { error: "amount_too_large" };
+    let itemDiscount = it.discount;
+    if (it.discountPercentMilli !== null) itemDiscount = percentDiscountOf(gross, it.discountPercentMilli);
+    if (itemDiscount > gross) return { error: "invalid_discount" };
+    const lineTotal = gross - itemDiscount;
     subtotal += lineTotal;
     lines.push({
       variantId: it.variantId,
@@ -169,6 +190,8 @@ async function buildInvoice(env, p, existing) {
       unit: r.unit,
       qtyMilli: it.qtyMilli,
       unitPrice: it.unitPrice,
+      discount: itemDiscount,
+      discountPercentMilli: it.discountPercentMilli,
       lineTotal,
       note: it.note,
     });

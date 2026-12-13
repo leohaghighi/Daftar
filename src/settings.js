@@ -57,6 +57,8 @@ export function withDefaults(stored) {
     telegram_schedule: "off",
     telegram_backups: "[]",
     show_header_backup: "1",
+    offline_kill_switch: "0",
+    local_lock_enabled: "0",
   };
   for (const key of Object.keys(TEXT_KEYS)) out[key] = key === "default_unit" ? "عدد" : key === "app_title" ? "دفتر کل" : "";
   for (const key of Object.keys(out)) {
@@ -71,6 +73,8 @@ export function withDefaults(stored) {
   if (!THEMES.includes(out.theme)) out.theme = "ocean";
   if (!HOME_HEADER_MODES.includes(out.home_header_mode)) out.home_header_mode = "workshop";
   if (out.onboarding_done !== "1") out.onboarding_done = "0";
+  if (out.offline_kill_switch !== "1") out.offline_kill_switch = "0";
+  if (out.local_lock_enabled !== "1") out.local_lock_enabled = "0";
   return out;
 }
 
@@ -96,8 +100,8 @@ export async function handleSettings(request, env, url) {
 
   const values = {};
   for (const key of Object.keys(TEXT_KEYS)) {
-    if (body[key] === undefined && (key === "default_unit" || key === "app_title" || key === "home_shortcuts" || key === "home_sections")) continue;
-    const text = normalizeText(body[key] === undefined ? "" : body[key]);
+    if (body[key] === undefined) continue;
+    const text = normalizeText(body[key]);
     if (key === "default_unit" && text === "") return fail("invalid_setting", 400);
     if (text.length > TEXT_KEYS[key]) return fail("invalid_setting", 400);
     values[key] = text;
@@ -117,8 +121,6 @@ export async function handleSettings(request, env, url) {
   if (body.currency !== undefined) {
     if (!CURRENCIES.includes(body.currency)) return fail("invalid_setting", 400);
     values.currency = body.currency;
-  } else if (body.onboarding_done === undefined && body.home_header_mode === undefined) {
-    return fail("invalid_setting", 400);
   }
 
   for (const [key, def] of Object.entries(BOOL_KEYS)) {

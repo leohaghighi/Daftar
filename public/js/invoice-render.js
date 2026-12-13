@@ -208,10 +208,16 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
 
   // ---------- Items table ----------
   const c = P.cols;
-  const fixed = [c.row, c.qty, c.unit, c.price, c.total].map((v) => v * mm);
-  const remW = CW - fixed.reduce((a, b) => a + b, 0);
   const hasAnyItemNote = inv.items.some((it) => it.note && it.note.trim());
-  let descW = remW * 0.65;
+  const hasAnyItemDiscount = inv.items.some((it) =>
+    (it.discount || 0) > 0 ||
+    (it.discount_percent_milli !== null && it.discount_percent_milli !== undefined && it.discount_percent_milli > 0)
+  );
+  const discColW = hasAnyItemDiscount ? (size === "a5" ? 16 : 21) * mm : 0;
+  const fixed = [c.row, c.qty, c.unit, c.price, c.total].map((v) => v * mm);
+  const remW = CW - fixed.reduce((a, b) => a + b, 0) - discColW;
+  let descW = remW;
+  let noteColW = 0;
   if (hasAnyItemNote) {
     setFont("700", rowBase);
     const headerNameW = ctx.measureText("شرح کالا").width + 2 * padX + 1.5 * mm;
@@ -223,11 +229,37 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
       if (w > maxItemW) maxItemW = w;
     }
     descW = Math.min(remW * 0.56, Math.max(headerNameW, maxItemW));
+    noteColW = remW - descW;
   }
-  const noteColW = remW - descW;
-  // Columns from the right edge: row, item, item note, qty, unit, price, total.
-  const widths = [fixed[0], descW, noteColW, fixed[1], fixed[2], fixed[3], fixed[4]];
-  const kinds = ["c", "r", "r", "c", "c", "n", "n"];
+
+  const cols = [
+    { header: "ردیف", width: fixed[0], kind: "c", value: (_it, i) => fa(String(i + 1)) },
+    { header: "شرح کالا", width: descW, kind: "r", value: (it) => fa(it.product_name) + (it.variant_name ? " — " + fa(it.variant_name) : "") },
+  ];
+  if (hasAnyItemNote) {
+    cols.push({ header: "توضیحات", width: noteColW, kind: "r", value: (it) => fa(it.note || "") });
+  }
+  cols.push(
+    { header: "مقدار", width: fixed[1], kind: "c", value: (it) => formatQty(it.qty_milli) },
+    { header: "واحد", width: fixed[2], kind: "c", value: (it) => fa(it.unit) },
+    { header: "قیمت واحد (" + cur + ")", width: fixed[3], kind: "n", value: (it) => formatAmount(it.unit_price) }
+  );
+  if (hasAnyItemDiscount) {
+    cols.push({
+      header: "تخفیف (" + cur + ")",
+      width: discColW,
+      kind: "n",
+      value: (it) => {
+        if (!((it.discount || 0) > 0)) return "—";
+        const hasPct = it.discount_percent_milli !== null && it.discount_percent_milli !== undefined && it.discount_percent_milli > 0;
+        return hasPct ? formatAmount(it.discount) + " (" + formatPercent(it.discount_percent_milli) + ")" : formatAmount(it.discount);
+      },
+    });
+  }
+  cols.push({ header: "مبلغ (" + cur + ")", width: fixed[4], kind: "n", value: (it) => formatAmount(it.line_total) });
+
+  const widths = cols.map((col) => col.width);
+  const kinds = cols.map((col) => col.kind);
   const xs = [];
   let edge = R;
   for (const w of widths) { xs.push({ x1: edge, x0: edge - w }); edge -= w; }
@@ -251,19 +283,11 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
     });
     y += rowH;
   }
-  const headerCells = ["ردیف", "شرح کالا", "توضیحات", "مقدار", "واحد", "قیمت واحد (" + cur + ")", "مبلغ (" + cur + ")"];
+  const headerCells = cols.map((col) => col.header);
   tableHeader = () => drawRow(headerCells, "700", "#eeeeee");
   tableHeader();
   inv.items.forEach((it, i) => {
-    drawRow([
-      fa(String(i + 1)),
-      fa(it.product_name) + (it.variant_name ? " — " + fa(it.variant_name) : ""),
-      fa(it.note || ""),
-      formatQty(it.qty_milli),
-      fa(it.unit),
-      formatAmount(it.unit_price),
-      formatAmount(it.line_total),
-    ], "400", i % 2 === 1 ? "#f7f7f7" : null);
+    drawRow(cols.map((col) => col.value(it, i)), "400", i % 2 === 1 ? "#f7f7f7" : null);
   });
   tableHeader = null;
   y += 3 * mm;
