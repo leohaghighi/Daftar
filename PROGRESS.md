@@ -17,7 +17,7 @@ Single user. Hosted on Cloudflare Workers (free plan) + D1.
 
 ## Deployment & Workflow
 - Automated via `.github/workflows/deploy.yml` using GitHub Environments (`production` for `main`, `development` for `dev`).
-- `SETUP_CODE` and `BACKUP_TOKEN` are stored as secrets (never plain variables or committed files).
+- `SETUP_CODE` is stored as a secret (never a plain variable or committed file).
 - New schema changes go in `migrations/` as numbered SQL files; the deploy workflow runs `wrangler d1 migrations apply` automatically before deploying code.
 
 ## Database Schema (`migrations/`)
@@ -38,7 +38,7 @@ Single user. Hosted on Cloudflare Workers (free plan) + D1.
 - **Invoices & Returns**: Purchase (void-only) and Sale (editable + percent discount + void) invoices, quick-add party/product modals inside invoice form, sales returns (`#/returns`) with healthy/damaged tracking. Lists support server-side Jalali `year` filter + pagination (`limit` + `offset`).
 - **Employees & Payroll**: Separate work (`#/payroll/:id/:y/:m/work`), pay (`#/payroll/:id/:y/:m/pay`), and employee info (`#/employees/:id`).
 - **Expenses & Reports**: General expenses (`#/expenses`), SQL-aggregated monthly/annual reports (`#/reports`), fiscal year closing (`#/fiscal-close`), and production report (`#/reports/production`).
-- **Backup & Restore**: Manual JSON export/restore (`#/backup`, `BACKUP_TABLES` in `src/db.js`, `upgradeOldBackup` in `src/backup.js`), optional nightly GitHub Action (`.github/workflows/nightly-backup.yml`), and `last_backup_at` displayed on Home.
+- **Backup & Restore**: Manual JSON export/restore (`#/backup`, `BACKUP_TABLES` in `src/db.js`, `upgradeOldBackup` in `src/backup.js`), scheduled Telegram backups (the nightly GitHub Action was removed in v1.6.2), and `last_backup_at` displayed on Home.
 - **UI/UX & Settings**: 5-tab bottom bar, Home dashboard with monthly KPIs & configurable shortcuts, 5 color themes (default `ocean`), collapsible settings sections, lazy-loaded & cached workshop logo/signature (`/api/settings/images`) for PDF/PNG output.
 - **USD rates (v1.1.0, app version 43, branch `dev`)**: `src/usd.js` + `public/js/usd.js` (`#/usd`, menu: More). Rates come from the public GitHub archive SamadiPour/rial-exchange-rates-archive (bonbast "sell", Toman), one ~25 KB month file per fetch; refreshed lazily by `GET /api/usd` at most every 6 h (`usd_sync_at` setting), `POST /api/usd/sync {from?}` forces it (loads up to 24 months), `POST /api/usd/manual` types a rate (manual rows are never overwritten by the archive). Tests: `tests/phase8.test.mjs` (fake archive via `globalThis.fetch`).
 
