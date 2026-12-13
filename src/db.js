@@ -1484,6 +1484,34 @@ export async function listLastPriceIncreases(db, productIds) {
   return res.results;
 }
 
+// Best-selling active finished products since `fromDate` by sales amount (net lines of active sale invoices).
+export async function listTopSellingProducts(db, fromDate, limit) {
+  const res = await db
+    .prepare(
+      "SELECT p.id, p.name, p.default_sale_price FROM invoice_items ii " +
+        "JOIN invoices i ON i.id = ii.invoice_id " +
+        "JOIN variants v ON v.id = ii.variant_id " +
+        "JOIN products p ON p.id = v.product_id " +
+        "WHERE i.type = 'sale' AND i.status = 'active' AND i.invoice_date >= ? AND p.kind = 'finished' " +
+        "GROUP BY p.id ORDER BY SUM(ii.line_total) DESC LIMIT ?"
+    )
+    .bind(fromDate, limit)
+    .all();
+  return res.results;
+}
+
+// Price changes of the given products, oldest first.
+export async function listPriceHistoryFor(db, productIds) {
+  const res = await db
+    .prepare(
+      "SELECT product_id, old_price, new_price, change_date FROM price_history " +
+        "WHERE product_id IN (SELECT value FROM json_each(?)) ORDER BY change_date, id"
+    )
+    .bind(JSON.stringify(productIds))
+    .all();
+  return res.results;
+}
+
 // Newest first.
 export async function listUsdRates(db, limit) {
   const res = await db

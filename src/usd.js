@@ -5,13 +5,14 @@
 //   GET  /api/usd         -> { ok, latest, rates: [newest first, 60 days], syncedAt }
 //                            (re-reads the archive at most every 6 hours)
 //   GET  /api/usd/gap     -> { ok, latest, items: [{ id, name, sale_price, fair_price, gap, gap_permille, usd_cents, estimated }], skipped }
+//   GET  /api/usd/trend   -> { ok, months: [{year, month}], dollar: [index in tenths], prices: [index in tenths], products: [names] }
 //   POST /api/usd/sync    { from?: "YYYY-MM-DD" } -> read the archive now (older `from` = load older months)
 //   POST /api/usd/manual  { date, rate }          -> rate typed by the owner for one day (Toman)
 
 import * as db from "./db.js";
 import { json, fail, readJson } from "./http.js";
 import { parseMoney, isIsoDate, todayTehranIso } from "./util.js";
-import { isoToJalaliParts, jalaliToGregorian } from "../public/js/jalali.js";
+import { isoToJalaliParts, jalaliToGregorian, jalaliMonthLength } from "../public/js/jalali.js";
 
 const ARCHIVE = "https://raw.githubusercontent.com/SamadiPour/rial-exchange-rates-archive/main/gregorian";
 const SYNC_EVERY_MS = 6 * 3600 * 1000;
@@ -100,6 +101,24 @@ function monthStartAgo(iso, months) {
   return d.toISOString().slice(0, 10);
 }
 
+// Stored rates from about `want` on. Reads older archive months once; the request is remembered
+// (setting usd_back_from) so an archive that does not reach back that far is not asked again.
+async function ensureRatesFrom(env, want) {
+  let rates = await db.listUsdRatesSince(env.DB, shiftDays(want, -10));
+  const tried = await db.getSettingValue(env.DB, "usd_back_from");
+  const covered = rates.length > 0 && rates[0].rate_date <= shiftDays(want, 5);
+  if (!covered && !(tried && tried <= want)) {
+    try {
+      await syncUsdRates(env, want);
+      await db.setSettings(env.DB, { usd_back_from: want });
+    } catch (err) {
+      console.error("USD rate sync failed:", err);
+    }
+    rates = await db.listUsdRatesSince(env.DB, shiftDays(want, -10));
+  }
+  return rates;
+}
+
 // USD price of finished products: Map(productId -> { cents, estimated, basis_date?, rate? }).
 // Own USD price wins. Otherwise the Toman price is converted with the rate of its "basis date":
 // the date of the product's last price increase (price after that increase), or, when none is
@@ -130,19 +149,11 @@ export async function usdPriceInfo(env, products) {
   const priced = basis.filter((b) => b.price > 0);
   if (priced.length === 0) return out;
 
-  // Make sure rates reach back far enough (the archive is read once; at most 24 months back).
+  // Make sure rates reach back far enough (at most 24 months back).
   const oldest = monthStartAgo(todayTehranIso(), MAX_MONTHS - 1);
   let want = priced.reduce((m, b) => (b.date < m ? b.date : m), priced[0].date);
   if (want < oldest) want = oldest;
-  let rates = await db.listUsdRatesSince(env.DB, shiftDays(want, -10));
-  if (rates.length === 0 || rates[0].rate_date > shiftDays(want, 5)) {
-    try {
-      await syncUsdRates(env, want);
-    } catch (err) {
-      console.error("USD rate sync failed:", err);
-    }
-    rates = await db.listUsdRatesSince(env.DB, shiftDays(want, -10));
-  }
+  const rates = await ensureRatesFrom(env, want);
   if (rates.length === 0) return out;
 
   for (const b of priced) {
@@ -186,6 +197,70 @@ export async function usdGapReport(env) {
   return { latest, items, skipped: products.length - items.length };
 }
 
+function isoOfJalali(y, m, d) {
+  const [gy, gm, gd] = jalaliToGregorian(y, m, d);
+  return gy + "-" + String(gm).padStart(2, "0") + "-" + String(gd).padStart(2, "0");
+}
+
+// The last `n` Jalali months up to the one containing `today`: [{ year, month, start, end }] (oldest first).
+// The current month ends today.
+export function jalaliMonthsBack(today, n) {
+  const [y, m] = isoToJalaliParts(today);
+  const out = [];
+  for (let k = n - 1; k >= 0; k--) {
+    let yy = y;
+    let mm = m - k;
+    while (mm < 1) { mm += 12; yy--; }
+    const end = isoOfJalali(yy, mm, jalaliMonthLength(yy, mm));
+    out.push({ year: yy, month: mm, start: isoOfJalali(yy, mm, 1), end: end > today ? today : end });
+  }
+  return out;
+}
+
+// Dollar versus the prices of the 5 best-selling products (by sales amount) over the last 12
+// Jalali months, month by month. Both are indexes in tenths: 1000 = 100.0 = the first month.
+// Dollar = monthly average rate (a month without a rate repeats the previous one). Price index =
+// average over the products of (price at month end / price at the first month end), where the
+// price comes from price_history (the current price when a product has no history).
+export async function usdTrend(env) {
+  await refreshUsdIfStale(env);
+  const months = jalaliMonthsBack(todayTehranIso(), 12);
+  const rates = await ensureRatesFrom(env, months[0].start);
+
+  let dollar = months.map((m) => {
+    const r = rates.filter((x) => x.rate_date >= m.start && x.rate_date <= m.end);
+    return r.length ? r.reduce((a, x) => a + x.rate, 0) / r.length : null;
+  });
+  const firstKnown = dollar.find((v) => v !== null);
+  if (firstKnown === undefined) dollar = [];
+  else {
+    let prev = firstKnown;
+    dollar = dollar.map((v) => (prev = v === null ? prev : v));
+    dollar = dollar.map((v) => Math.round((v * 1000) / dollar[0]));
+  }
+
+  const top = await db.listTopSellingProducts(env.DB, months[0].start, 5);
+  const hist = await db.listPriceHistoryFor(env.DB, top.map((p) => p.id));
+  const series = [];
+  const names = [];
+  for (const p of top) {
+    const rows = hist.filter((r) => r.product_id === p.id);
+    const prices = months.map((m) => {
+      let last = null;
+      for (const r of rows) if (r.change_date <= m.end) last = r;
+      return last ? last.new_price : rows.length ? rows[0].old_price : p.default_sale_price;
+    });
+    if (prices.some((v) => v <= 0)) continue;
+    series.push(prices.map((v) => (v * 1000) / prices[0]));
+    names.push(p.name);
+  }
+  const prices = series.length
+    ? months.map((_, i) => Math.round(series.reduce((a, row) => a + row[i], 0) / series.length))
+    : [];
+
+  return { months: months.map((m) => ({ year: m.year, month: m.month })), dollar, prices, products: names };
+}
+
 async function overview(env) {
   const rates = await db.listUsdRates(env.DB, 60);
   const syncedAt = Number(await db.getSettingValue(env.DB, "usd_sync_at")) || 0;
@@ -199,6 +274,10 @@ export async function handleUsd(request, env, url) {
   if (path === "/api/usd" && method === "GET") {
     await refreshUsdIfStale(env);
     return json(await overview(env));
+  }
+
+  if (path === "/api/usd/trend" && method === "GET") {
+    return json({ ok: true, ...(await usdTrend(env)) });
   }
 
   if (path === "/api/usd/gap" && method === "GET") {

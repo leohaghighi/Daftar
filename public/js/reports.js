@@ -258,39 +258,72 @@ function buildPeriodCarousels(year, month, onChange) {
   );
 }
 
-// Bar chart of the products sold furthest below their dollar-based price (most below first).
-function buildUsdGapCard() {
+// Two-line chart: dollar versus the average price of the best sellers, both 100 at the first month.
+function drawTrendSvg(months, dollar, prices) {
+  const ns = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs = {}) => {
+    const node = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    return node;
+  };
+  const W = 600, H = 210, padL = 12, padR = 12, padT = 16, padB = 28;
+  const chartW = W - padL - padR, chartH = H - padT - padB;
+  const all = [...dollar, ...prices, 1000];
+  const lo = Math.floor(Math.min(...all) / 100) * 100;
+  const hi = Math.ceil(Math.max(...all) / 100) * 100 || lo + 100;
+  const n = months.length;
+  const x = (i) => W - padR - (n === 1 ? 0 : (i / (n - 1)) * chartW); // oldest month on the right (RTL)
+  const y = (v) => padT + chartH - ((v - lo) / (hi - lo)) * chartH;
+
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "report-chart" });
+  svg.append(el("line", { x1: padL, y1: y(1000), x2: W - padR, y2: y(1000), stroke: "#d7cfc2", "stroke-width": 1, "stroke-dasharray": "4 4" }));
+  const line = (vals, color) => {
+    if (vals.length === 0) return;
+    svg.append(el("polyline", { points: vals.map((v, i) => x(i) + "," + y(v)).join(" "), fill: "none", stroke: color, "stroke-width": 2.5, "stroke-linejoin": "round" }));
+    const last = vals.length - 1;
+    svg.append(el("circle", { cx: x(last), cy: y(vals[last]), r: 4, fill: color }));
+  };
+  line(dollar, "#d97706");
+  line(prices, "#1d4ed8");
+  months.forEach((m, i) => {
+    if (n > 6 && i % 2 === 1 && i !== n - 1) return;
+    const t = el("text", { x: x(i), y: H - 8, "text-anchor": "middle", "font-size": "10", fill: "#6b665d" });
+    t.textContent = JALALI_MONTHS[m.month - 1].slice(0, 3);
+    svg.append(t);
+  });
+  return svg;
+}
+
+function growthText(idx10) {
+  const milli = (idx10 - 1000) * 100;
+  return (milli >= 0 ? formatPercent(milli) + " رشد" : formatPercent(-milli) + " کاهش");
+}
+
+// Dollar versus the prices of the best-selling products over the last 12 months.
+function buildUsdTrendCard() {
   const body = h("div", { class: "hint" }, "در حال محاسبه…");
   const card = h("div", { class: "card" },
     h("div", { class: "summary-header" },
-      h("h2", { class: "section-title", style: "margin:0" }, "کالاها نسبت به دلار"),
+      h("h2", { class: "section-title", style: "margin:0" }, "دلار در برابر قیمت پرفروش‌ها"),
       h("a", { class: "summary-link", href: "#/reports/usd-gap" }, "جزئیات ←")
     ),
     body
   );
-  api("/api/usd/gap").then((res) => {
+  api("/api/usd/trend").then((res) => {
     if (!res.ok) { body.textContent = "نرخ دلار در دسترس نیست."; return; }
-    if (!res.latest) { body.textContent = "نرخ دلار هنوز دریافت نشده است. (بیشتر ← نرخ دلار آزاد)"; return; }
-    const below = res.items.filter((i) => i.gap > 0);
-    if (below.length === 0) {
-      body.textContent = res.items.length === 0
-        ? "کالایی با قیمت و قیمت دلاری برای مقایسه نیست."
-        : "هیچ کالایی زیر قیمت دلاری نیست. 👌";
-      return;
-    }
-    const top = below.slice(0, 8);
-    const worst = top[0];
+    if (res.dollar.length === 0) { body.textContent = "نرخ دلار هنوز دریافت نشده است. (بیشتر ← نرخ دلار آزاد)"; return; }
+    if (res.prices.length === 0) { body.textContent = "در ۱۲ ماه اخیر فروشی برای مقایسه ثبت نشده است."; return; }
+    const last = res.months.length - 1;
+    const first = res.months[0];
     body.replaceWith(h("div", null,
+      h("div", { class: "chart-legend" },
+        h("span", null, h("i", { class: "dot", style: "background:#d97706" }), "دلار آزاد"),
+        h("span", null, h("i", { class: "dot", style: "background:#1d4ed8" }), "قیمت " + toFaDigits(res.products.length) + " کالای پرفروش")),
+      h("div", { class: "chart-scroll" }, drawTrendSvg(res.months, res.dollar, res.prices)),
       h("div", { class: "hint" },
-        toFaDigits(below.length) + " از " + toFaDigits(res.items.length) + " کالا زیر قیمت دلاری است. درصد زیر قیمت (بیشترین از راست):"),
-      h("div", { class: "chart-scroll" }, drawBarSeriesSvg(
-        top,
-        (i) => i.gap_permille,
-        (i) => toFaDigits(i.name).slice(0, 6) + (i.name.length > 6 ? "…" : ""),
-        "#c2362b"
-      )),
-      h("div", { class: "hint" },
-        "بیشترین: " + toFaDigits(worst.name) + " با " + formatPercent(worst.gap_permille * 100) + " زیر قیمت.")
+        "از " + JALALI_MONTHS[first.month - 1] + " " + toFaDigits(first.year) + ": دلار " + growthText(res.dollar[last]) +
+        "، قیمت پرفروش‌ها " + growthText(res.prices[last]) + ". هر دو خط در ماه اول ۱۰۰ هستند؛ هرچه خط دلار بالاتر از خط قیمت‌ها باشد، قیمت‌ها از دلار عقب‌ترند."),
+      h("div", { class: "hint" }, "پرفروش‌ها (بر اساس مبلغ فروش): " + res.products.map(toFaDigits).join("، "))
     ));
   });
   return card;
@@ -448,7 +481,7 @@ export function renderReports(view) {
       ),
       chartCard,
       yearlySalesCard,
-      buildUsdGapCard(),
+      buildUsdTrendCard(),
       empProdCard,
       stockValCard,
       topCustCard,

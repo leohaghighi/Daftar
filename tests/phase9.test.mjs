@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import worker from "../src/index.js";
 import { sha256Hex } from "../src/auth.js";
 import { todayTehranIso } from "../src/util.js";
-import { seasonStartTwoMonthsAgo } from "../src/usd.js";
+import { seasonStartTwoMonthsAgo, jalaliMonthsBack } from "../src/usd.js";
 import { makeEnv } from "./d1-shim.mjs";
 
 const realFetch = globalThis.fetch;
@@ -161,4 +161,50 @@ test("without a price date the base is the start of the season of two months ago
   assert.equal(seasonStartTwoMonthsAgo("2026-12-13"), "2026-09-23"); // 22 Azar 1405 -> 1 Mehr 1405
   assert.equal(seasonStartTwoMonthsAgo("2026-10-20"), "2026-06-22"); // 28 Mehr -> 28 Mordad -> 1 Tir
   assert.equal(seasonStartTwoMonthsAgo("2026-03-25"), "2025-12-22"); // 5 Farvardin 1405 -> Bahman 1404 -> 1 Dey 1404
+});
+
+test("trend: dollar versus the best sellers, 12 Jalali months, both 100 at the start", async () => {
+  const { env, call } = await setup();
+  const months = jalaliMonthsBack(today, 12);
+  assert.equal(months.length, 12);
+  assert.equal(months[11].end, today);
+  assert.ok(months[0].start < months[1].start);
+
+  const empty = await call("GET", "/api/usd/trend");
+  assert.deepEqual(empty.dollar, []);
+
+  await rates(call, [[months[0].start, 100000], [today, 150000]]);
+  const mk = async (name, price) => (await call("POST", "/api/products", {
+    name, kind: "finished", unit: "pcs", defaultSalePrice: price, variants: [],
+  })).product;
+  const big = await mk("Big", 1200000);
+  const small = await mk("Small", 500000);
+  const unsold = await mk("Unsold", 900000);
+
+  // Big sold more (by amount) than Small; Unsold never sold.
+  let n = 0;
+  for (const [prod, total] of [[big, 5000000], [small, 100000]]) {
+    const variantId = env._sqlite.prepare("SELECT id FROM variants WHERE product_id = ?").get(prod.id).id;
+    const inv = env._sqlite.prepare(
+      "INSERT INTO invoices (type, fiscal_year, number, invoice_date, subtotal, total, created_at) VALUES ('sale', 1405, ?, ?, ?, ?, 1)"
+    ).run(++n, months[3].start, total, total).lastInsertRowid;
+    env._sqlite.prepare(
+      "INSERT INTO invoice_items (invoice_id, variant_id, product_name, unit, qty_milli, unit_price, line_total) VALUES (?, ?, ?, 'pcs', 1000, ?, ?)"
+    ).run(inv, variantId, prod.name, total, total);
+  }
+  // Big went 1,000,000 -> 1,200,000 in the 7th month; Small never changed.
+  env._sqlite.prepare(
+    "INSERT INTO price_history (product_id, old_price, new_price, change_date, note, batch_id, created_at) VALUES (?, 1000000, 1200000, ?, '', NULL, 1)"
+  ).run(big.id, months[6].start);
+
+  const r = await call("GET", "/api/usd/trend");
+  assert.equal(r.months.length, 12);
+  assert.deepEqual(r.products, ["Big", "Small"]);
+  assert.equal(r.dollar[0], 1000);
+  assert.equal(r.dollar[10], 1000); // months without a rate repeat the previous one
+  assert.equal(r.dollar[11], 1500);
+  assert.equal(r.prices[0], 1000);
+  assert.equal(r.prices[5], 1000);
+  assert.equal(r.prices[6], 1100); // (120 + 100) / 2
+  assert.equal(r.prices[11], 1100);
 });
