@@ -5,9 +5,9 @@ import { api, setUnauthorizedHandler, clearWorkshopImagesCache, getWorkshopImage
 import { iconSpan } from "./icons.js";
 
 import {
-  h, toFaDigits, jalaliText, setAppDefaults, getAppDefaults, formatMoney, parseHomeShortcuts, parseHomeSections, clearAllRouteStates, skeleton, resetSubnavState, applyHeaderBranding,
+  h, toFaDigits, jalaliText, setAppDefaults, getAppDefaults, formatMoney, parseHomeShortcuts, parseHomeSections, formatPercent, clearAllRouteStates, skeleton, resetSubnavState, applyHeaderBranding,
 } from "./util.js";
-import { JALALI_MONTHS, isoToJalaliParts, todayIso } from "./jalali.js";
+import { JALALI_MONTHS, isoToJalali, isoToJalaliParts, todayIso } from "./jalali.js";
 // Route modules are lazy-loaded via dynamic import() on navigation.
 
 const root = document.getElementById("app");
@@ -738,6 +738,7 @@ function renderHome(seq) {
   const curMonthName = JALALI_MONTHS[parts[1] - 1] || "";
   const summaryBody = h("div", { class: "skel-grid" }, skeleton(1), skeleton(1), skeleton(1), skeleton(1));
   const pendingBody = skeleton(3);
+  const usdBody = skeleton(2);
   const shortcuts = parseHomeShortcuts(getAppDefaults().home_shortcuts).filter((x) => x.on);
 
   const sectionCards = {
@@ -767,6 +768,13 @@ function renderHome(seq) {
       h("h2", { class: "section-title" }, "موارد نیازمند پیگیری"),
       pendingBody
     ),
+    usd: h("div", { class: "card" },
+      h("div", { class: "summary-header" },
+        h("h2", { class: "section-title", style: "margin:0" }, "دلار و کالاهای زیر قیمت"),
+        h("a", { class: "summary-link", href: "#/reports/usd-gap" }, "جزئیات ←")
+      ),
+      usdBody
+    ),
   };
   const orderedWidgets = parseHomeSections(getAppDefaults().home_sections)
     .map((sec) => sectionCards[sec.id])
@@ -781,6 +789,36 @@ function renderHome(seq) {
     ...orderedWidgets,
     renderLastBackupBadge()
   );
+
+  (async () => {
+    const gap = await api("/api/usd/gap");
+    if (seq !== routeSeq) return;
+    if (!gap.ok) {
+      usdBody.replaceWith(h("div", { class: "hint" }, "نرخ دلار در دسترس نیست."));
+      return;
+    }
+    if (!gap.latest) {
+      usdBody.replaceWith(h("a", { class: "hint", href: "#/usd" }, "نرخ دلار هنوز دریافت نشده است. (بیشتر ← نرخ دلار آزاد)"));
+      return;
+    }
+    const below = gap.items.filter((i) => i.gap > 0);
+    usdBody.replaceWith(
+      h("div", null,
+        h("div", { class: "kv" },
+          h("span", { class: "k" }, "دلار آزاد (" + toFaDigits(isoToJalali(gap.latest.rate_date)) + ")"),
+          h("span", { class: "item-title" }, formatMoney(gap.latest.rate))),
+        h("div", { class: "kv" },
+          h("span", { class: "k" }, "کالاهای زیر قیمت دلاری"),
+          h("span", { class: "item-title " + (below.length > 0 ? "neg" : "pos") },
+            toFaDigits(below.length) + " از " + toFaDigits(gap.items.length))),
+        ...below.slice(0, 3).map((i) =>
+          h("a", { class: "history-row", href: "#/products/" + i.id },
+            h("span", null, toFaDigits(i.name) + (i.estimated ? " (تخمینی)" : "")),
+            h("span", { class: "neg" }, formatPercent(i.gap_permille * 100) + " زیر قیمت")
+          ))
+      )
+    );
+  })();
 
   (async () => {
     const [rep, acc] = await Promise.all([

@@ -131,6 +131,7 @@ export const DEFAULT_HOME_SECTIONS = [
   { id: "summary", label: "خلاصه ماه" },
   { id: "shortcuts", label: "دسترسی سریع" },
   { id: "pending", label: "موارد نیازمند پیگیری" },
+  { id: "usd", label: "دلار و کالاهای زیر قیمت" },
 ];
 
 export function parseHomeSections(raw) {

@@ -3,7 +3,7 @@
 
 import { api } from "./api.js";
 import { JALALI_MONTHS, isoToJalaliParts, todayIso } from "./jalali.js";
-import { h, toFaDigits, formatMoney, formatQty, errorText, toast } from "./util.js";
+import { h, toFaDigits, formatMoney, formatQty, formatPercent, errorText, toast } from "./util.js";
 
 function currentJalaliYM() {
   const parts = isoToJalaliParts(todayIso());
@@ -258,6 +258,44 @@ function buildPeriodCarousels(year, month, onChange) {
   );
 }
 
+// Bar chart of the products sold furthest below their dollar-based price (most below first).
+function buildUsdGapCard() {
+  const body = h("div", { class: "hint" }, "در حال محاسبه…");
+  const card = h("div", { class: "card" },
+    h("div", { class: "summary-header" },
+      h("h2", { class: "section-title", style: "margin:0" }, "کالاها نسبت به دلار"),
+      h("a", { class: "summary-link", href: "#/reports/usd-gap" }, "جزئیات ←")
+    ),
+    body
+  );
+  api("/api/usd/gap").then((res) => {
+    if (!res.ok) { body.textContent = "نرخ دلار در دسترس نیست."; return; }
+    if (!res.latest) { body.textContent = "نرخ دلار هنوز دریافت نشده است. (بیشتر ← نرخ دلار آزاد)"; return; }
+    const below = res.items.filter((i) => i.gap > 0);
+    if (below.length === 0) {
+      body.textContent = res.items.length === 0
+        ? "کالایی با قیمت و قیمت دلاری برای مقایسه نیست."
+        : "هیچ کالایی زیر قیمت دلاری نیست. 👌";
+      return;
+    }
+    const top = below.slice(0, 8);
+    const worst = top[0];
+    body.replaceWith(h("div", null,
+      h("div", { class: "hint" },
+        toFaDigits(below.length) + " از " + toFaDigits(res.items.length) + " کالا زیر قیمت دلاری است. درصد زیر قیمت (بیشترین از راست):"),
+      h("div", { class: "chart-scroll" }, drawBarSeriesSvg(
+        top,
+        (i) => i.gap_permille,
+        (i) => toFaDigits(i.name).slice(0, 6) + (i.name.length > 6 ? "…" : ""),
+        "#c2362b"
+      )),
+      h("div", { class: "hint" },
+        "بیشترین: " + toFaDigits(worst.name) + " با " + formatPercent(worst.gap_permille * 100) + " زیر قیمت.")
+    ));
+  });
+  return card;
+}
+
 export function renderReports(view) {
   const cur = currentJalaliYM();
   let year = cur.year;
@@ -410,6 +448,7 @@ export function renderReports(view) {
       ),
       chartCard,
       yearlySalesCard,
+      buildUsdGapCard(),
       empProdCard,
       stockValCard,
       topCustCard,
