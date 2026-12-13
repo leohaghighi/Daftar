@@ -136,7 +136,9 @@ export async function renderAccountDetail(view, partyId) {
     h("div", { class: "stock-qty-big " + (bal > 0 ? "bal-debtor" : bal < 0 ? "bal-creditor" : "") },
       bal === 0 ? "۰" : formatMoney(Math.abs(bal))),
     h("div", null, bal === 0 ? "" : h("span", { class: "badge" }, balanceLabel(bal))),
-    h("div", { class: "note" }, meaning));
+    h("div", { class: "note" }, meaning),
+    h("div", { class: "btn-row", style: "margin-top:12px" },
+      h("a", { class: "btn btn-block", href: "#/parties/" + party.id }, "✏️ ویرایش")));
 
   const newInvoiceHref = party.is_supplier && !party.is_customer
     ? "#/invoices/new/purchase?party=" + party.id
@@ -184,13 +186,12 @@ export async function renderAccountDetail(view, partyId) {
       h("a", { class: "btn btn-primary", href: "#/payments/new/in?party=" + party.id }, "+ ثبت دریافت"),
       h("a", { class: "btn btn-primary", href: "#/payments/new/out?party=" + party.id }, "+ ثبت پرداخت")),
     h("h2", { class: "section-title", style: "margin-top:16px" }, "صورت‌حساب"),
-    ...(newestFirst.length > 0 ? [h("div", { class: "seg-switch" }, ...filterBtns)] : []),
-    stmtBox,
     h("button", {
-      type: "button", class: "btn btn-block",
+      type: "button", class: "btn btn-block", style: "margin-bottom:10px",
       onclick: () => openStatementOutput(res, settings),
     }, "خروجی صورت‌حساب (PDF / تصویر / چاپ)"),
-    h("a", { class: "btn btn-block", href: "#/parties/" + party.id }, "ویرایش"),
+    ...(newestFirst.length > 0 ? [h("div", { class: "seg-switch" }, ...filterBtns)] : []),
+    stmtBox,
     h("a", { class: "btn btn-block", href: "#/accounts" }, "بازگشت")
   );
 

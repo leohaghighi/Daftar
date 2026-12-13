@@ -105,10 +105,11 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
     return out;
   }
   // Draws one line of text; yTop is the top of its line box.
-  function text(str, x, yTop, align, color, lineH = lh) {
+  function text(str, x, yTop, align, color, lineH = lh, maxW = undefined) {
     ctx.textAlign = align;
     ctx.fillStyle = color || "#000";
-    ctx.fillText(str, x, yTop + lineH / 2);
+    if (maxW !== undefined) ctx.fillText(str, x, yTop + lineH / 2, maxW);
+    else ctx.fillText(str, x, yTop + lineH / 2);
     ctx.fillStyle = "#000";
   }
   function hline(x0, x1, yy, widthMm) {
@@ -213,7 +214,22 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
     (it.item_discount || 0) > 0 ||
     (it.item_discount_percent_milli !== null && it.item_discount_percent_milli !== undefined && it.item_discount_percent_milli > 0)
   );
-  const discColW = hasAnyItemDiscount ? (size === "a5" ? 16 : 21) * mm : 0;
+  const discountCellText = (it) => {
+    if (!((it.item_discount || 0) > 0)) return "—";
+    const hasPct = it.item_discount_percent_milli !== null && it.item_discount_percent_milli !== undefined && it.item_discount_percent_milli > 0;
+    return hasPct ? formatAmount(it.item_discount) + " (" + formatPercent(it.item_discount_percent_milli) + ")" : formatAmount(it.item_discount);
+  };
+  let discColW = 0;
+  if (hasAnyItemDiscount) {
+    setFont("700", rowBase);
+    let maxDiscW = ctx.measureText("تخفیف (" + cur + ")").width + 2 * padX + 1 * mm;
+    setFont("400", rowBase);
+    for (const it of inv.items) {
+      const w = ctx.measureText(discountCellText(it)).width + 2 * padX + 1 * mm;
+      if (w > maxDiscW) maxDiscW = w;
+    }
+    discColW = Math.min(CW * 0.28, Math.max((size === "a5" ? 16 : 21) * mm, maxDiscW));
+  }
   const fixed = [c.row, c.qty, c.unit, c.price, c.total].map((v) => v * mm);
   const remW = CW - fixed.reduce((a, b) => a + b, 0) - discColW;
   let descW = remW;
@@ -233,30 +249,27 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
   }
 
   const cols = [
-    { header: "ردیف", width: fixed[0], kind: "c", value: (_it, i) => fa(String(i + 1)) },
+    { header: "ردیف", width: fixed[0], kind: "c", singleLine: true, value: (_it, i) => fa(String(i + 1)) },
     { header: "شرح کالا", width: descW, kind: "r", value: (it) => fa(it.product_name) + (it.variant_name ? " — " + fa(it.variant_name) : "") },
   ];
   if (hasAnyItemNote) {
     cols.push({ header: "توضیحات", width: noteColW, kind: "r", value: (it) => fa(it.note || "") });
   }
   cols.push(
-    { header: "مقدار", width: fixed[1], kind: "c", value: (it) => formatQty(it.qty_milli) },
-    { header: "واحد", width: fixed[2], kind: "c", value: (it) => fa(it.unit) },
-    { header: "قیمت واحد (" + cur + ")", width: fixed[3], kind: "n", value: (it) => formatAmount(it.unit_price) }
+    { header: "مقدار", width: fixed[1], kind: "c", singleLine: true, value: (it) => formatQty(it.qty_milli) },
+    { header: "واحد", width: fixed[2], kind: "c", singleLine: true, value: (it) => fa(it.unit) },
+    { header: "قیمت واحد (" + cur + ")", width: fixed[3], kind: "n", singleLine: true, value: (it) => formatAmount(it.unit_price) }
   );
   if (hasAnyItemDiscount) {
     cols.push({
       header: "تخفیف (" + cur + ")",
       width: discColW,
       kind: "n",
-      value: (it) => {
-        if (!((it.item_discount || 0) > 0)) return "—";
-        const hasPct = it.item_discount_percent_milli !== null && it.item_discount_percent_milli !== undefined && it.item_discount_percent_milli > 0;
-        return hasPct ? formatAmount(it.item_discount) + " (" + formatPercent(it.item_discount_percent_milli) + ")" : formatAmount(it.item_discount);
-      },
+      singleLine: true,
+      value: discountCellText,
     });
   }
-  cols.push({ header: "مبلغ (" + cur + ")", width: fixed[4], kind: "n", value: (it) => formatAmount(it.line_total) });
+  cols.push({ header: "مبلغ (" + cur + ")", width: fixed[4], kind: "n", singleLine: true, value: (it) => formatAmount(it.line_total) });
 
   const widths = cols.map((col) => col.width);
   const kinds = cols.map((col) => col.kind);
@@ -266,19 +279,20 @@ export async function renderInvoicePages(inv, workshop, size, dpi = 200) {
 
   function drawRow(cells, weight, fill) {
     setFont(weight, rowBase);
-    const wrapped = cells.map((cell, i) => wrap(cell, widths[i] - 2 * padX));
+    const wrapped = cells.map((cell, i) => cols[i].singleLine ? [String(cell)] : wrap(cell, widths[i] - 2 * padX));
     const rowH = Math.max(...wrapped.map((l) => l.length)) * rowLh + 2 * rowPadY;
     ensure(rowH);
     if (fill) { ctx.fillStyle = fill; ctx.fillRect(L, y, CW, rowH); ctx.fillStyle = "#000"; }
     setFont(weight, rowBase);
     wrapped.forEach((lines, i) => {
       const { x0, x1 } = xs[i];
+      const maxW = cols[i].singleLine ? Math.max(1, widths[i] - 2 * padX) : undefined;
       ctx.strokeRect(x0, y, x1 - x0, rowH);
       lines.forEach((line, k) => {
         const ty = y + rowPadY + k * rowLh;
-        if (kinds[i] === "c") text(line, (x0 + x1) / 2, ty, "center", null, rowLh);
-        else if (kinds[i] === "n") text(line, x0 + padX, ty, "left", null, rowLh);
-        else text(line, x1 - padX, ty, "right", null, rowLh);
+        if (kinds[i] === "c") text(line, (x0 + x1) / 2, ty, "center", null, rowLh, maxW);
+        else if (kinds[i] === "n") text(line, x0 + padX, ty, "left", null, rowLh, maxW);
+        else text(line, x1 - padX, ty, "right", null, rowLh, maxW);
       });
     });
     y += rowH;

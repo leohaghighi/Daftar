@@ -170,16 +170,15 @@ export async function renderProductDetail(view, idText, initialVariantId = null)
       movementsBox.replaceChildren(h("div", { class: "empty" }, "هنوز گردشی ثبت نشده است."));
       return;
     }
-    movementsBox.replaceChildren(
-      h("div", null, ...recent.map(renderMovementRow)),
-      res.movements.length > 5
-        ? h("a", {
-            class: "btn btn-small btn-block",
-            style: "margin-top:10px",
-            href: "#/products/" + product.id + "/movements?variant=" + vId,
-          }, "نمایش بیشتر (" + toFaDigits(res.movements.length) + ")")
-        : null
-    );
+    const nodes = [h("div", null, ...recent.map(renderMovementRow))];
+    if (res.movements.length > 5) {
+      nodes.push(h("a", {
+        class: "btn btn-small btn-block",
+        style: "margin-top:10px",
+        href: "#/products/" + product.id + "/movements?variant=" + vId,
+      }, "نمایش بیشتر (" + toFaDigits(res.movements.length) + ")"));
+    }
+    movementsBox.replaceChildren(...nodes);
   }
 
   const parts = [
@@ -349,12 +348,12 @@ export async function renderProductMovements(view, idText, initialVariantId = nu
     );
   }
 
-  view.replaceChildren(
+  view.replaceChildren(...[
     h("h1", { class: "page-title" }, "گردش موجودی: " + toFaDigits(product.name)),
     variantSelect ? h("div", { class: "card" }, h("label", { style: "margin-top:0" }, "انتخاب تنوع"), variantSelect) : null,
     h("div", { class: "card" }, movementsBox),
-    h("a", { class: "btn btn-block", href: "#/products/" + product.id }, "بازگشت")
-  );
+    h("a", { class: "btn btn-block", href: "#/products/" + product.id }, "بازگشت"),
+  ].filter(Boolean));
   loadMovements(selectedVariantId);
 }
 
