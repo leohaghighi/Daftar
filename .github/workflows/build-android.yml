@@ -74,12 +74,28 @@ jobs:
           PY
           npx cap sync android
 
-      - name: Build Android APK
+      - name: Build Android APK (release, unsigned)
         working-directory: mobile/android
-        run: ./gradlew assembleDebug
+        run: ./gradlew assembleRelease
 
-      - name: Rename APK
-        run: cp mobile/android/app/build/outputs/apk/debug/app-debug.apk Daftar-Android.apk
+      # Signs with ONE permanent key so each new APK installs over the previous one.
+      # Needs the repository secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD (key alias: daftar).
+      - name: Sign APK with the permanent key
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then
+            echo "Missing ANDROID_KEYSTORE_BASE64 or ANDROID_KEYSTORE_PASSWORD in repository secrets."
+            exit 1
+          fi
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          printf "%s" "$KS_B64" | base64 -d > "$RUNNER_TEMP/daftar.jks"
+          "$BT/zipalign" -f -p 4 mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/daftar.jks" --ks-key-alias daftar --ks-pass env:KS_PASS --out Daftar-Android.apk "$RUNNER_TEMP/aligned.apk"
+          "$BT/apksigner" verify --print-certs Daftar-Android.apk | grep -E "Verifies|SHA-256 digest"
+          rm -f "$RUNNER_TEMP/daftar.jks"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

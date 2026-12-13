@@ -18,6 +18,7 @@ Single user. Hosted on Cloudflare Workers (free plan) + D1.
 ## Deployment & Workflow
 - Automated via `.github/workflows/deploy.yml` using GitHub Environments (`production` for `main`, `development` for `dev`).
 - `SETUP_CODE` is stored as a secret (never a plain variable or committed file).
+- Android APK (`build-android.yml`) is a release build signed with a permanent key from the repository secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` (alias `daftar`). Keep the `.jks` file and its password safe: if the key is lost, installs can no longer be updated in place.
 - New schema changes go in `migrations/` as numbered SQL files; the deploy workflow runs `wrangler d1 migrations apply` automatically before deploying code.
 
 ## Database Schema (`migrations/`)
