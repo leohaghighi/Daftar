@@ -1,7 +1,7 @@
 // public/js/statement-render.js
 // Draws a person's account statement ("صورت‌حساب") onto <canvas> pages (A4 or A5), the same way
 // invoice-render.js draws invoices. The pages are turned into PDF/PNG by the shared output
-// dialog (print.js). Columns: row, date, description, debit, credit, balance.
+// dialog (print.js). Columns: row, date, description, credit (دریافت از مشتری), debit (بدهکاری مشتری), balance.
 //   debit  = increases what the person owes us (sale invoice, money we paid him)
 //   credit = decreases it (purchase invoice, money he paid us)
 
@@ -10,8 +10,8 @@ import { isoToJalali, todayIso } from "./jalali.js";
 import { entryDescription } from "./account-text.js";
 
 const PAPER = {
-  a4: { w: 210, h: 297, margin: 12, base: 10, cols: { row: 9, date: 22, debit: 26, credit: 26, bal: 30 } },
-  a5: { w: 148, h: 210, margin: 8, base: 8, cols: { row: 7, date: 17, debit: 19, credit: 19, bal: 22 } },
+  a4: { w: 210, h: 297, margin: 12, base: 10, cols: { row: 9, date: 21, credit: 29, debit: 28, bal: 36 } },
+  a5: { w: 148, h: 210, margin: 8, base: 8, cols: { row: 7, date: 16, credit: 22, debit: 21, bal: 27 } },
 };
 const FONT = "Vazirmatn, Tahoma, sans-serif";
 
@@ -116,9 +116,9 @@ export async function renderStatementPages(account, workshop, size, dpi = 200) {
 
   // ---------- Table ----------
   const c = P.cols;
-  const fixed = [c.row, c.date, c.debit, c.credit, c.bal].map((v) => v * mm);
+  const fixed = [c.row, c.date, c.credit, c.debit, c.bal].map((v) => v * mm);
   const descW = CW - fixed.reduce((a, b) => a + b, 0);
-  // From the right edge: row, date, description, debit, credit, balance.
+  // From the right edge: row, date, description, credit, debit, balance.
   const widths = [fixed[0], fixed[1], descW, fixed[2], fixed[3], fixed[4]];
   const kinds = ["c", "c", "r", "n", "n", "n"];
   const xs = [];
@@ -145,8 +145,8 @@ export async function renderStatementPages(account, workshop, size, dpi = 200) {
     y += rowH;
   }
   const dash = (n) => (n ? formatAmount(n) : "—");
-  const balCell = (b) => (b === 0 ? "۰" : formatAmount(Math.abs(b)) + (b > 0 ? " بد" : " بس"));
-  const headerCells = ["ردیف", "تاریخ", "شرح", "بدهکار", "بستانکار", "مانده"];
+  const balCell = (b) => (b === 0 ? "۰" : formatAmount(Math.abs(b)) + (b > 0 ? " بدهکار" : " بستانکار"));
+  const headerCells = ["ردیف", "تاریخ", "شرح", "دریافت از مشتری", "بدهکاری مشتری", "مانده"];
   tableHeader = () => drawRow(headerCells, "700", "#eeeeee");
   tableHeader();
   account.entries.forEach((e, i) => {
@@ -154,7 +154,7 @@ export async function renderStatementPages(account, workshop, size, dpi = 200) {
       fa(String(i + 1)),
       e.date ? fa(isoToJalali(e.date)) : "",
       entryDescription(e),
-      dash(e.debit), dash(e.credit), balCell(e.balance),
+      dash(e.credit), dash(e.debit), balCell(e.balance),
     ], "400");
   });
   tableHeader = null;
@@ -175,7 +175,7 @@ export async function renderStatementPages(account, workshop, size, dpi = 200) {
   text(finalText, R - padX, y + padY, "right");
   y += boxH + 2 * mm;
   setFont("400", base * 0.85);
-  text("مبالغ به " + cur + " است. «بد» = بدهکار (طلب ما)، «بس» = بستانکار (بدهی ما).", R, y, "right", "#555");
+  text("مبالغ به " + cur + " است.", R, y, "right", "#555");
 
   // ---------- Page numbers ----------
   if (pages.length > 1) {
