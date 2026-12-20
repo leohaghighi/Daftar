@@ -328,7 +328,7 @@ async function readHandler(env, id) {
   const out = shapeInvoice(inv, items);
   out.paid = await db.getInvoicePaid(env.DB, id); // active payments linked to this invoice
   out.settled = false;
-  // Balance before/after this invoice, as of the moment it was registered (printed on sale invoices).
+  // Balance before/after this invoice, ordered by document date then registration time (matches statement).
   if (inv.type === "sale" && inv.party_id && inv.status === "active") {
     const before = await db.getBalanceBeforeInvoice(env.DB, inv);
     out.balance_info = { before, after: before + inv.total };

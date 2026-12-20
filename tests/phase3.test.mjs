@@ -259,6 +259,13 @@ test("invoice balance before/after = balance at the moment of registration", asy
   stamp("invoices", b.id, 3000);
   inv = (await call("GET", "/api/invoices/" + b.id)).invoice;
   assert.deepEqual(inv.balance_info, { before: -300, after: 200 });
+  // a backdated payment recorded AFTER invoice b (earlier payment_date) MUST be counted before b, matching the statement
+  const z = await call("POST", "/api/payments", { partyId: cust.id, direction: "in", amount: 200, method: "cash", date: "2026-10-30" });
+  stamp("payments", z.id, 4000);
+  inv = (await call("GET", "/api/invoices/" + b.id)).invoice;
+  assert.deepEqual(inv.balance_info, { before: -500, after: 0 });
+  inv = (await call("GET", "/api/invoices/" + a.id)).invoice;
+  assert.deepEqual(inv.balance_info, { before: -100, after: 400 });
 });
 
 test("reset: three levels erase the right things and keep the login", async () => {

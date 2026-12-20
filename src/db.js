@@ -866,13 +866,22 @@ export async function getBalanceBeforeInvoice(db, invoice) {
       "SELECT p.opening_balance " +
         "+ COALESCE((SELECT SUM(CASE i.type WHEN 'sale' THEN i.total ELSE -i.total END) FROM invoices i " +
         "WHERE i.party_id = p.id AND i.status = 'active' AND i.id != ? " +
-        "AND (i.created_at < ? OR (i.created_at = ? AND i.id < ?))), 0) " +
-        "- COALESCE((SELECT SUM(r.total) FROM returns r WHERE r.party_id = p.id AND r.status = 'active' AND r.created_at < ?), 0) " +
+        "AND (i.invoice_date < ? OR (i.invoice_date = ? AND (i.created_at < ? OR (i.created_at = ? AND i.id < ?))))), 0) " +
+        "- COALESCE((SELECT SUM(r.total) FROM returns r " +
+        "WHERE r.party_id = p.id AND r.status = 'active' " +
+        "AND (r.return_date < ? OR (r.return_date = ? AND r.created_at < ?))), 0) " +
         "+ COALESCE((SELECT SUM(CASE y.direction WHEN 'out' THEN y.amount ELSE -y.amount END) FROM payments y " +
-        "WHERE y.party_id = p.id AND y.status = 'active' AND y.created_at < ?), 0) AS balance " +
+        "WHERE y.party_id = p.id AND y.status = 'active' " +
+        "AND (y.payment_date < ? OR (y.payment_date = ? AND y.created_at < ?))), 0) AS balance " +
         "FROM parties p WHERE p.id = ?"
     )
-    .bind(invoice.id, invoice.created_at, invoice.created_at, invoice.id, invoice.created_at, invoice.created_at, invoice.party_id)
+    .bind(
+      invoice.id,
+      invoice.invoice_date, invoice.invoice_date, invoice.created_at, invoice.created_at, invoice.id,
+      invoice.invoice_date, invoice.invoice_date, invoice.created_at,
+      invoice.invoice_date, invoice.invoice_date, invoice.created_at,
+      invoice.party_id
+    )
     .first();
   return row ? row.balance : 0;
 }
